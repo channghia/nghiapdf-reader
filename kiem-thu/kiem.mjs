@@ -4,7 +4,7 @@ const G = fileURLToPath(new URL('..', import.meta.url)), html = fs.readFileSync(
 fs.mkdirSync(G + 'out', { recursive: true }); process.on('unhandledRejection', l => ok(false, 'lỗi không bắt: ' + l.stack));
 dung(html, { 'cv-kq': [450, 320], 'cv-mb': [450, 280], 'cv-mc': [450, 320], 'cv-sh': [450, 280] });
 const a = await import('../web/app.js'), L = '../web/pdfjs/';
-const A = await a.khoiDong({ pdfjs: L + 'pdf.min.mjs', worker: L + 'pdf.worker.min.mjs', mau: async t => new Uint8Array(fs.readFileSync(G + 'web/mau/' + t)) }); await nghi(400);
+const A = await a.khoiDong({ ngonNgu: 'vi', pdfjs: L + 'pdf.min.mjs', worker: L + 'pdf.worker.min.mjs', mau: async t => new Uint8Array(fs.readFileSync(G + 'web/mau/' + t)) }); await nghi(400);
 const { S } = A, H = () => $('nd').innerHTML, D = k => new Set([...H().matchAll(new RegExp(`data-${k}="([^"]+)"`, 'g'))].map(m => m[1])), nho = () => nghi(12);
 const nut = async d => { const q = cacNut().find(b => Object.entries(d).every(([k, v]) => b.dataset[k] === v)); if (!q) return ok(false, 'không thấy nút ' + JSON.stringify(d)); await doc.phat('click', { target: { closest: () => ({ ...q, className: '', classList: { contains: () => false } }) } }); await nho(); };
 const nut2 = async d => { await doc.phat('click', { target: { closest: s => s === 'button' ? { dataset: d, id: '', classList: { contains: () => false } } : null } }); await nho(); };
@@ -57,7 +57,7 @@ for (const so of [1, 2, 3]) {
     const t0 = 'tam:' + x.tam[0].id, dt = async c => { const q = cacNut().find(b => b.dataset.chon === c); await doc.phat('click', { target: { closest: () => ({ ...q, classList: { contains: k => k === 'dt' } }) } }); await nho(); };
     await A.chon(t0, '1', ''); ok(D('muc').size === 10, 'chi tiết đang mở'); await dt(t0); ok(!D('muc').size && S.chon === t0, ten + 'thu chi tiết mà vẫn giữ lựa chọn'); await dt(t0); ok(D('muc').size === 10, ten + 'mở lại chi tiết');
     await nut({ nhom: 'tam' }); ok(!D('chon').has(t0), ten + 'thu nhóm Tấm'); await A.chon('tam:' + x.tam[1].id); ok(D('chon').has(t0), ten + 'chọn tấm trên bản vẽ thì nhóm tự mở');
-    const b = { dataset: {}, id: 'thu', classList: { contains: () => false }, setAttribute() { } }; await bam(b); ok($('nhom-kq').dataset.thu === '1' && b.textContent === 'Mở', ten + 'thu cả cột'); await bam(b); ok($('nhom-kq').dataset.thu === '0' && b.textContent === 'Thu lại', ten + 'mở lại cột');
+    const b = { dataset: {}, id: 'thu', classList: { contains: () => false }, setAttribute() { } }; await bam(b); ok($('nhom-kq').dataset.thu === '1' && $('thu').textContent === 'Mở', ten + 'thu cả cột'); await bam(b); ok($('nhom-kq').dataset.thu === '0' && $('thu').textContent === 'Thu lại', ten + 'mở lại cột');
   }
   for (const o of x.k.doi_tuong) { await A.chon(`${o.loai}:${o.id}`); await nghi(20); for (const w of ['kq', 'mc', 'mb']) { const k = A[w], f = Math.min(k.w / k.n.W, k.h / k.n.H); ok(Math.abs(k.v.k - f) < 1e-6, `${ten}${o.id} ở ${w}: thấy cả trang, không tự phóng to`); } }
   { // --- lăn chuột lật trang ở từng ô

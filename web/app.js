@@ -6,13 +6,30 @@
 export const TEN_KHO = 'nghiapdf-kho.json';
 // Nguồn của cấu trúc, ghi vào mọi kho. Tệp nào thiếu thì trang web báo.
 export const CAU_TRUC = { ten: 'NghiaPDF', tac_gia: 'Chân Nghĩa' };
-export const chuNguon = k => k?.cau_truc?.ten === CAU_TRUC.ten && k.cau_truc.tac_gia === CAU_TRUC.tac_gia ? `Cấu trúc ${CAU_TRUC.ten}, tác giả ${CAU_TRUC.tac_gia}` : `Tệp này chưa ghi nguồn: Cấu trúc ${CAU_TRUC.ten}, tác giả ${CAU_TRUC.tac_gia}`;
+// Hai ngôn ngữ của giao diện. Mỗi câu viết cặp đôi ngay tại chỗ dùng: L('tiếng Việt', 'English').
+let NN = 'vi';
+export const NGON_NGU = ['vi', 'en'], ngonNgu = () => NN, datNgonNgu = n => { if (NGON_NGU.includes(n)) NN = n; return NN; };
+const L = (vi, en) => NN === 'en' ? en : vi, soIt = (n, mot, nhieu = mot + 's') => `${n} ${n === 1 ? mot : nhieu}`;
+// Lỗi giữ cả hai thứ tiếng, để đổi ngôn ngữ thì câu báo lỗi đang hiện cũng đổi theo.
+const loi2 = (vi, en) => Object.assign(new Error(L(vi, en)), { hai: [vi, en] }), chuL = l => l.hai ? L(...l.hai) : l.message;
+// Chọn ngôn ngữ lúc mở trang: ?lang= trong địa chỉ, rồi lần chọn trước, rồi ngôn ngữ của trình duyệt.
+export function chonNgonNgu(href, daLuu, trinhDuyet = []) {
+  let q = ''; try { q = new URL(href).searchParams.get('lang') || ''; } catch { }
+  for (const n of [q.toLowerCase().slice(0, 2), daLuu]) if (NGON_NGU.includes(n)) return n;
+  return !trinhDuyet.length || trinhDuyet.some(n => /^vi\b/i.test(n)) ? 'vi' : 'en';
+}
+export const coNguon = k => k?.cau_truc?.ten === CAU_TRUC.ten && k.cau_truc.tac_gia === CAU_TRUC.tac_gia;
+// Câu ghi nguồn giữ nguyên tiếng Việt trong mọi ngôn ngữ, vì đó là câu dùng để tìm.
+export const chuNguon = k => { const c = `Cấu trúc ${CAU_TRUC.ten}, tác giả ${CAU_TRUC.tac_gia}`; return coNguon(k) ? c + L('', ` (${CAU_TRUC.ten} structure, by ${CAU_TRUC.tac_gia})`) : L('Tệp này chưa ghi nguồn: ', 'This file lacks the credit line: ') + c; };
 export const MUC = {
-  1: 'Vị trí trên mặt bằng', 2: 'Mặt cắt', 3: 'Shosai (詳細)', 4: 'Kích thước',
-  5: 'Cố định vào đâu', 6: 'Shitaji nào giữ', 7: 'Bộ phận tiếp xúc',
-  8: 'Khe hở, quan hệ', 9: 'Vật liệu, độ dày', 10: 'Xử lý bề mặt',
+  1: ['Vị trí trên mặt bằng', 'Position on the plan'], 2: ['Mặt cắt', 'Section'], 3: ['Shosai (詳細)', 'Shosai, detail (詳細)'], 4: ['Kích thước', 'Dimensions'],
+  5: ['Cố định vào đâu', 'What it is fixed to'], 6: ['Shitaji nào giữ', 'Which shitaji holds it'], 7: ['Bộ phận tiếp xúc', 'Adjoining parts'],
+  8: ['Khe hở, quan hệ', 'Gaps and relations'], 9: ['Vật liệu, độ dày', 'Material, thickness'], 10: ['Xử lý bề mặt', 'Surface treatment'],
 };
-export const MUC_SHITAJI = { S1: 'Aiban trên mặt cắt', S2: 'Quy cách (下地材)' };
+export const MUC_SHITAJI = { S1: ['Aiban trên mặt cắt', 'Aiban on the section'], S2: ['Quy cách (下地材)', 'Specification (下地材)'] };
+const tenMuc = m => { const q = MUC[m] || MUC_SHITAJI[m]; return q ? L(...q) : ''; };
+// Tên ô mà tệp hay dùng, dịch được cả khi tệp không kèm bảng dịch.
+const TEN_CHUNG = { 'Kết quả': 'Result', 'Mặt bằng': 'Plan', 'Mặt cắt': 'Section', 'Shosai': 'Shosai (details)', 'Dẫn chứng': 'Evidence' };
 const MUC_THEO_MAT_CAT = [2, 4, 5, 6, 8];          // các mục phải có mặt cắt mới trả lời được
 const NANG = { co: 0, thieu: 1, mau_thuan: 2 };
 
@@ -35,8 +52,8 @@ export async function docKho(doc) {
   let nd = (ds instanceof Map ? ds.get(TEN_KHO) : ds[TEN_KHO]).content;
   if (!nd) nd = await doc.getAttachmentContent(TEN_KHO);
   const k = JSON.parse(new TextDecoder().decode(nd));
-  if (k.dinh_dang !== 'nghiapdf-kho') throw new Error('Kho không đúng định dạng');
-  if (k.phien_ban > 1) throw new Error('Kho thuộc phiên bản mới hơn trang này đọc được');
+  if (k.dinh_dang !== 'nghiapdf-kho') throw loi2('Kho không đúng định dạng', 'the store is not in the right format');
+  if (k.phien_ban > 1) throw loi2('Kho thuộc phiên bản mới hơn trang này đọc được', 'the store is a newer version than this page can read');
   soatSo(k);
   return k;
 }
@@ -44,20 +61,20 @@ export async function docKho(doc) {
 const TRUONG_SO = new Set(['so', 'trang', 'rong', 'cao', 'dai', 'be_ngoai', 'be_trong', 'tu', 'den', 's', 'x', 'y', 'o', 'so_cho', 'mat_chinh', 'phien_ban']);
 export function soatSo(q, trong = '') {
   if (Array.isArray(q)) return q.forEach(v => soatSo(v, trong));
-  if (q && typeof q === 'object') return Object.entries(q).forEach(([k, v]) => { if (trong !== 'mui_ten' && TRUONG_SO.has(k) && !toanSo(v)) throw new Error(`trường "${k}" phải là số`); soatSo(v, k); });
+  if (q && typeof q === 'object') return Object.entries(q).forEach(([k, v]) => { if (trong !== 'mui_ten' && TRUONG_SO.has(k) && !toanSo(v)) throw loi2(`trường "${k}" phải là số`, `field "${k}" must be a number`); if (k !== 'dich') soatSo(v, k); });
 }
 const toanSo = v => v === null || v === undefined || Number.isFinite(v) || (Array.isArray(v) && v.every(q => Number.isFinite(q) || (q && typeof q === 'object' && !Array.isArray(q)))) || (typeof v === 'object' && !Array.isArray(v));
 // Đọc địa chỉ tệp trong ?tep=... Cùng trang web thì mở luôn. Nơi khác thì chỉ nhận https, và người đọc phải bấm đồng ý vì tệp có thể do người lạ gửi.
 export function tepTuDiaChi(href) {
-  const goc = new URL(href), t = goc.searchParams.get('tep'); if (!t) return null; let u; try { u = new URL(t, goc); } catch { return { loi: 'Địa chỉ tệp trong đường link không đọc được.' }; }
-  const cung = /^https?:$/.test(u.protocol) && u.origin === goc.origin; if (!cung && u.protocol !== 'https:') return { loi: 'Chỉ mở được tệp ở địa chỉ https.' }; if (u.username || u.password) return { loi: 'Địa chỉ tệp có kèm tên đăng nhập nên không mở.' };
+  const goc = new URL(href), t = goc.searchParams.get('tep'); if (!t) return null; let u; try { u = new URL(t, goc); } catch { return { loi: loi2('Địa chỉ tệp trong đường link không đọc được.', 'The file address in this link cannot be read.') }; }
+  const cung = /^https?:$/.test(u.protocol) && u.origin === goc.origin; if (!cung && u.protocol !== 'https:') return { loi: loi2('Chỉ mở được tệp ở địa chỉ https.', 'Only files at an https address can be opened.') }; if (u.username || u.password) return { loi: loi2('Địa chỉ tệp có kèm tên đăng nhập nên không mở.', 'The file address contains a user name, so it was not opened.') };
   let ten = u.pathname.split('/').pop() || 'tep.pdf'; try { ten = decodeURIComponent(ten); } catch { } return { url: u.href, noi: u.host, cung, ten };
 }
 export const TOI_DA = 200e6;       // tệp trên mạng lớn hơn 200 MB thì không tải
 export async function taiTep(d) {
-  const r = await fetch(d.url, { credentials: 'omit', referrerPolicy: 'no-referrer', redirect: d.cung ? 'error' : 'follow' }); if (!r.ok) throw new Error('máy chủ trả lời ' + r.status);
-  if (+(r.headers.get('content-length') || 0) > TOI_DA) throw new Error('tệp quá lớn'); const b = new Uint8Array(await r.arrayBuffer()); if (b.length > TOI_DA) throw new Error('tệp quá lớn');
-  if (!new TextDecoder('latin1').decode(b.subarray(0, 1024)).includes('%PDF-')) throw new Error('đây không phải tệp PDF'); return b;
+  const r = await fetch(d.url, { credentials: 'omit', referrerPolicy: 'no-referrer', redirect: d.cung ? 'error' : 'follow' }); if (!r.ok) throw loi2('máy chủ trả lời ' + r.status, 'the server answered ' + r.status);
+  if (+(r.headers.get('content-length') || 0) > TOI_DA) throw loi2('tệp quá lớn', 'the file is too large'); const b = new Uint8Array(await r.arrayBuffer()); if (b.length > TOI_DA) throw loi2('tệp quá lớn', 'the file is too large');
+  if (!new TextDecoder('latin1').decode(b.subarray(0, 1024)).includes('%PDF-')) throw loi2('đây không phải tệp PDF', 'this is not a PDF file'); return b;
 }
 // So kho với trang thật: trang nào đổi, trang nào bị chuyển chỗ, trang nào mất.
 export async function soVoiTrang(kho, doc) {
@@ -76,6 +93,8 @@ const giao = (a, b, c, d) => Math.min(b, d) - Math.max(a, c) > 1e-6;
 export function lapChiMuc(k) {
   const m = (ds, f = 'id') => new Map(ds.map(x => [x[f], x]));
   const x = { k, dt: m(k.doi_tuong), dc: m(k.dan_chung), mc: m(k.mat_cat), vung: m(k.vung), tuyen: m(k.tuyen), trang: m(k.trang, 'so') };
+  // Chữ do tệp mang theo: đang xem tiếng Anh thì lấy bản dịch trong kho nếu có, không có thì giữ nguyên chữ gốc.
+  x.D = s => { if (NN === 'vi' || typeof s !== 'string') return s; const b = k.dich?.[NN], d = b && Object.hasOwn(b, s) ? b[s] : NN === 'en' && Object.hasOwn(TEN_CHUNG, s) ? TEN_CHUNG[s] : ''; return typeof d === 'string' && d || s; };
   x.tam = k.doi_tuong.filter(d => d.loai === 'tam'); x.shitaji = k.doi_tuong.filter(d => d.loai === 'shitaji'); x.y = k.doi_tuong.filter(d => d.loai === 'y');       // 'y': câu hỏi trong tệp tài liệu, dẫn chứng của nó là các dòng nối, theo thứ tự muc
   x.viTri = id => k.vi_tri.filter(v => v.doi_tuong === id);
   // 'DC-12' là mọi chỗ của dẫn chứng đó, 'DC-12.2' là chỗ thứ hai
@@ -127,11 +146,11 @@ export function kiemKho(x) {
     for (const m of Object.keys(MUC).map(Number)) {
       const dcs = k.noi.filter(n => n.doi_tuong === t.id && n.muc === m).map(n => x.dc.get(n.dan_chung)).filter(Boolean);
       let tt = 'co', vi = '', goc = true;
-      if (sot && (m === 2 || (sotCa && MUC_THEO_MAT_CAT.includes(m)))) { tt = 'thieu'; goc = false; vi = ps.length > 1 ? (m === 2 ? `Chỗ ${soSot.join(', ')} trong ${ps.length} chỗ chưa có mặt cắt nào` : `Chỗ ${soSot.join(', ')} chưa có mặt cắt nên chưa chắc cho mọi chỗ`) : m === 2 ? `Đoạn ${sot.tu}–${sot.den} mm không có mặt cắt nào` : 'Phải có mặt cắt mới trả lời được'; }
-      else if (mt && dcs.filter(d => mt.mat_cat.includes(d.mat_cat)).length > 1) { tt = 'mau_thuan'; goc = false; vi = `Mặt cắt ${mt.mat_cat.join(' và ')} nói khác nhau ở cùng một chỗ`; }
-      else if (!dcs.length) { tt = 'thieu'; vi = 'Kho chưa nối dẫn chứng nào cho mục này'; }
+      if (sot && (m === 2 || (sotCa && MUC_THEO_MAT_CAT.includes(m)))) { tt = 'thieu'; goc = false; vi = ps.length > 1 ? (m === 2 ? L(`Chỗ ${soSot.join(', ')} trong ${ps.length} chỗ chưa có mặt cắt nào`, `No section for place ${soSot.join(', ')} of ${ps.length}`) : L(`Chỗ ${soSot.join(', ')} chưa có mặt cắt nên chưa chắc cho mọi chỗ`, `Place ${soSot.join(', ')} has no section, so this is not certain for every place`)) : m === 2 ? L(`Đoạn ${sot.tu}–${sot.den} mm không có mặt cắt nào`, `No section covers ${sot.tu}–${sot.den} mm`) : L('Phải có mặt cắt mới trả lời được', 'This cannot be answered without a section'); }
+      else if (mt && dcs.filter(d => mt.mat_cat.includes(d.mat_cat)).length > 1) { tt = 'mau_thuan'; goc = false; vi = L(`Mặt cắt ${mt.mat_cat.join(' và ')} nói khác nhau ở cùng một chỗ`, `Sections ${mt.mat_cat.join(' and ')} disagree at the same place`); }
+      else if (!dcs.length) { tt = 'thieu'; vi = L('Kho chưa nối dẫn chứng nào cho mục này', 'The store links no evidence to this item'); }
       else for (const d of dcs) if (NANG[d.trang_thai] > NANG[tt]) { tt = d.trang_thai; vi = d.ghi_chu || ''; }
-      if (m === 2 && tt === 'co') { const thieuMc = [...new Set(x.vungCuaTam(t.id).map(v => v.mat_cat))].filter(c => !dcs.some(d => d.mat_cat === c)); if (thieuMc.length) { tt = 'thieu'; vi = `Chưa nối dẫn chứng mặt cắt ${thieuMc.join(', ')}`; } }
+      if (m === 2 && tt === 'co') { const thieuMc = [...new Set(x.vungCuaTam(t.id).map(v => v.mat_cat))].filter(c => !dcs.some(d => d.mat_cat === c)); if (thieuMc.length) { tt = 'thieu'; vi = L(`Chưa nối dẫn chứng mặt cắt ${thieuMc.join(', ')}`, `Evidence for section ${thieuMc.join(', ')} is not linked`); } }
       o[m] = { tt, vi, dcs, goc, sot: !!sotCa && !goc, motCho: !!sot && !sotCa && m === 2 };
       if (tt !== 'co' && goc) loi.push({ loai: tt === 'thieu' ? 'thieu' : 'mau_thuan_dc', dt: t.id, muc: m, vi });
     }
@@ -142,7 +161,7 @@ export function kiemKho(x) {
     for (const m of Object.keys(MUC_SHITAJI)) {
       const dcs = k.noi.filter(n => n.doi_tuong === s.id && n.muc === m).map(n => x.dc.get(n.dan_chung)).filter(Boolean);
       const tt = dcs.length ? dcs.reduce((a, d) => NANG[d.trang_thai] > NANG[a] ? d.trang_thai : a, 'co') : 'thieu';
-      o[m] = { tt, vi: dcs.length ? '' : 'Kho chưa nối dẫn chứng nào cho mục này', dcs, goc: true };
+      o[m] = { tt, vi: dcs.length ? '' : L('Kho chưa nối dẫn chứng nào cho mục này', 'The store links no evidence to this item'), dcs, goc: true };
       if (tt !== 'co') loi.push({ loai: 'thieu', dt: s.id, muc: m, vi: o[m].vi });
     }
     const ghi = new Set(x.viTri(s.id).map(v => v.vung)), phai = new Set(x.mcCuaShitaji(s.id).flatMap(c => x.vungCuaMc(c).map(v => v.id)));
@@ -189,13 +208,13 @@ export function lienKetGay(x) {
 // Bản sạch: PDF.js dựng lại tệp chỉ từ các trang; ẩn mục tệp nhúng rồi dựng lại lần nữa để dữ liệu kho rơi hẳn ra.
 export async function banSach(lib, doc, moTep) {
   let ra = await doc.extractPages([{ document: null }]);
-  if (!ra) throw new Error('Không dựng lại được tệp');
+  if (!ra) throw loi2('Không dựng lại được tệp', 'the file could not be rebuilt');
   ra = new Uint8Array(ra);
   const kim = new TextEncoder().encode('/EmbeddedFiles');
   for (let i = 0; i + kim.length < ra.length; i++) { let j = 0; while (j < kim.length && ra[i + j] === kim[j]) j++; if (j === kim.length) ra[i + 1] = 88; }
   const d2 = await moTep(ra); ra = new Uint8Array(await d2.extractPages([{ document: null }]));
   const d3 = await moTep(ra.slice()), con = await d3.getAttachments();
-  if (d3.numPages !== doc.numPages || (con && (con instanceof Map ? con.size : Object.keys(con).length))) throw new Error('Bản sạch không qua được bước kiểm lại');
+  if (d3.numPages !== doc.numPages || (con && (con instanceof Map ? con.size : Object.keys(con).length))) throw loi2('Bản sạch không qua được bước kiểm lại', 'the clean copy failed its re-check');
   return ra;
 }
 
@@ -247,21 +266,22 @@ export function lienQuan(x, chon, cho = -1) {       // cho: đang xem chỗ th�
   else if (loai === 'mc') { r.mc = [id]; x.vungCuaMc(id).forEach(v => r.vung.add(v.id)); }
   r.dang = r.cho[cho] || null; if (r.dang) r.mc = r.dang.mc;
   [r.loc, r.ct = ''] = typeof cho === 'string' ? cho.slice(3).split('|') : ['']; if (r.loc) { r.mc = [r.loc]; r.doan = []; r.vung = new Set([...r.vung].filter(v => x.vung.get(v).mat_cat === r.loc)); }
-  r.dc = dc ? dc.split(',') : []; const oY = () => uni(x.k.noi.filter(n => n.doi_tuong === id).map(n => n.dan_chung)).flatMap(d => x.nguon(d).map(n => ({ ...n, ten: x.dc.get(d).ten }))); if (loai === 'y') r.moi = oY();
-  r.o = r.dc.flatMap(d => { if (!d.startsWith('vung!')) return x.nguon(d).map(n => ({ ...n, ten: x.dc.get(d.split('.')[0]).ten })); const v = x.vung.get(d.slice(5)); return [{ ...v.nguon, ten: 'Ghi cắt ' + v.mat_cat }]; }); if (loai === 'y' && !r.o.length) r.o = r.moi;
+  r.dc = dc ? dc.split(',') : []; const oY = () => uni(x.k.noi.filter(n => n.doi_tuong === id).map(n => n.dan_chung)).flatMap(d => x.nguon(d).map(n => ({ ...n, ten: x.D(x.dc.get(d).ten) }))); if (loai === 'y') r.moi = oY();
+  r.o = r.dc.flatMap(d => { if (!d.startsWith('vung!')) return x.nguon(d).map(n => ({ ...n, ten: x.D(x.dc.get(d.split('.')[0]).ten) })); const v = x.vung.get(d.slice(5)); return [{ ...v.nguon, ten: L('Ghi cắt ', 'Section mark ') + v.mat_cat }]; }); if (loai === 'y' && !r.o.length) r.o = r.moi;
   return r;
 }
 // Một chỗ của tấm gồm những phần nào, mỗi phần theo mặt cắt nào. a, b: từ 0 (mép trái, nhìn từ ngoài nhà) đến 1 (mép phải).
 export const phanTam = (kq, p) => kq.khuc.filter(q => q.tuyen === p.tuyen && giao(q.tu, q.den, p.tu, p.den)).map(q => ({ a: (Math.max(q.tu, p.tu) - p.tu) / (p.den - p.tu), b: (Math.min(q.den, p.den) - p.tu) / (p.den - p.tu), mc: q.mat_cat })).sort((u, v) => u.a - v.a);
 // Mặt cắt m là phần nào của đối tượng: 'nửa trái', 'chỗ 1, 2, 3', 'vùng 2'.
 export function laPhanNao(x, kq, chon, m) {
-  const [loai, id] = tach(chon), ds = x.cho(loai, id); if (loai === 'mc') return '';
-  const doan = p => { const c = phanTam(kq, p).filter(q => q.mc.includes(m)); if (!c.length) return ''; const a = c[0].a, b = c[c.length - 1].b, g = (u, v) => Math.abs(u - v) < .005, mm = u => Math.round(u * (p.den - p.tu)); return g(a, 0) && g(b, 1) ? 'cả tấm' : g(a, 0) && g(b, .5) ? 'nửa trái' : g(a, .5) && g(b, 1) ? 'nửa phải' : `${mm(a)}–${mm(b)} mm từ mép trái`; };
+  const [loai, id] = tach(chon), ds = x.cho(loai, id), CA = () => L('cả tấm', 'whole panel'); if (loai === 'mc') return '';
+  const doan = p => { const c = phanTam(kq, p).filter(q => q.mc.includes(m)); if (!c.length) return ''; const a = c[0].a, b = c[c.length - 1].b, g = (u, v) => Math.abs(u - v) < .005, mm = u => Math.round(u * (p.den - p.tu)); return g(a, 0) && g(b, 1) ? CA() : g(a, 0) && g(b, .5) ? L('nửa trái', 'left half') : g(a, .5) && g(b, 1) ? L('nửa phải', 'right half') : L(`${mm(a)}–${mm(b)} mm từ mép trái`, `${mm(a)}–${mm(b)} mm from the left edge`); };
   if (loai === 'tam' && ds.length === 1) return doan(ds[0]);
-  const cs = ds.map((p, i) => p.mc.includes(m) ? `${i + 1}${loai === 'tam' && doan(p) !== 'cả tấm' ? ` (${doan(p)})` : ''}` : '').filter(Boolean); return cs.length ? `${loai === 'tam' ? 'chỗ' : 'vùng'} ${cs.join(', ')}` : 'không có chỗ nào';
+  const cs = ds.map((p, i) => p.mc.includes(m) ? `${i + 1}${loai === 'tam' && doan(p) !== CA() ? ` (${doan(p)})` : ''}` : '').filter(Boolean); return cs.length ? `${loai === 'tam' ? L('chỗ', 'place') : L('vùng', 'region')} ${cs.join(', ')}` : L('không có chỗ nào', 'nowhere');
 }
 export const tach = s => { const [a, dc = ''] = (s || '').split('#'), i = a.indexOf(':'); return i < 0 ? ['', '', dc] : [a.slice(0, i), a.slice(i + 1), dc]; };
 
+const catMc = m => L('Cắt ', 'Section ') + m, HAY = () => L(' hay ', ' or '), chuaCat = () => L('Chưa có cắt', 'No section');
 // Lớp phủ trên mặt bằng. T: đổi toạ độ PDF sang điểm trên khung. gh: [rộng, cao] của khung.
 export function veMatBang(c, T, gh, x, kq, chon, trang, nho = false, cho = -1) {
   const lq = lienQuan(x, chon, cho), { loai, id } = lq, thuoc = (t, q) => lq.doan.some(p => p.tuyen === t.id && giao(q.tu, q.den, p.tu, p.den)), nhieu = lq.cho.length > 1, nh = Math.max(.45, Math.min(1, (T(1, 0)[0] - T(0, 0)[0]) * 1.1));       // nh: trang nhìn càng nhỏ thì nét đánh dấu càng mảnh
@@ -280,7 +300,7 @@ export function veMatBang(c, T, gh, x, kq, chon, trang, nho = false, cho = -1) {
   if (loai === 'tam') lq.cho.forEach((p, i) => {
     if (p.trang !== trang) return; const d = x.dt.get(id), o = p.o || (d.o?.trang === trang && d.o.o); if (!o) return;
     const dg = p === lq.dang, h = nho ? o : hopChung([o, ...(p.aiban ? [p.aiban] : d.aiban.filter(a => a.trang === trang).map(a => a.o))]);
-    vien(c, T, h, MUC_DEN, nho ? 2 : (dg ? 5 : 3) * Math.max(.7, nh), nho ? 2 : 6 * nh, nho || dg ? [] : [9 * nh, 6 * nh]); if (nhieu && !nho) { const [X, Y] = T((h[0] + h[2]) / 2, h[1]); nhan(c, X, Y + 5 + 13 * nh, T(h[2], 0)[0] - T(h[0], 0)[0] < 56 ? String(i + 1) : `Chỗ ${i + 1}`, dg ? MUC_DEN : '#5b6670', gh); }
+    vien(c, T, h, MUC_DEN, nho ? 2 : (dg ? 5 : 3) * Math.max(.7, nh), nho ? 2 : 6 * nh, nho || dg ? [] : [9 * nh, 6 * nh]); if (nhieu && !nho) { const [X, Y] = T((h[0] + h[2]) / 2, h[1]); nhan(c, X, Y + 5 + 13 * nh, T(h[2], 0)[0] - T(h[0], 0)[0] < 56 ? String(i + 1) : L('Chỗ ', 'Place ') + (i + 1), dg ? MUC_DEN : '#5b6670', gh); }
   });
   if (!nho && loai === 'mc') for (const m of lq.mc) for (const s of x.mc.get(m).ky_hieu) if (s.trang === trang) vien(c, T, s.o, mauMc(x.mau(m)), 3, 2);
   if (loai === 'shitaji' && !nho) for (const a of x.dt.get(id).aiban) if (a.trang === trang) vien(c, T, a.hinh || a.o, MUC_DEN, 3, 6, [9, 6]);
@@ -292,7 +312,7 @@ export function veMatBang(c, T, gh, x, kq, chon, trang, nho = false, cho = -1) {
     for (const q of kh) {
       if (lq.co && !q.vung.some(v => lq.vung.has(v)) && !thuoc(t, q)) continue;
       const s = (q.tu + q.den) / 2, D = dai(t, s - 1, s + 1, 0, 0), h = hopDa(dai(t, q.tu, q.den, 0, 0).da.map(p => T(...p))), dai_ = Math.max(h[2] - h[0], h[3] - h[1]), tot = q.mat_cat.length === 1, mau = tot ? mauMc(x.mau(q.mat_cat[0])) : DO;
-      const day = loai === 'shitaji' && !nho ? `${id} ở đâu đó trong đây` : tot ? `Cắt ${q.mat_cat[0]}` : q.mat_cat.length ? `Cắt ${q.mat_cat.join(' hay ')}?` : 'Chưa có cắt', gon = tot ? q.mat_cat[0] : q.mat_cat.length ? q.mat_cat.join('+') : '?';
+      const day = loai === 'shitaji' && !nho ? L(`${id} ở đâu đó trong đây`, `${id} is somewhere in here`) : tot ? catMc(q.mat_cat[0]) : q.mat_cat.length ? catMc(q.mat_cat.join(HAY())) + '?' : chuaCat(), gon = tot ? q.mat_cat[0] : q.mat_cat.length ? q.mat_cat.join('+') : '?';
       const trenDai = nho || dai_ < (loai === 'shitaji' ? 260 : 130), chu = trenDai ? gon : day, k = trenDai ? (nho ? 0 : (t.be_trong - t.be_ngoai) / 2) : t.be_trong;
       const [X, Y] = T(D.giua[0] - D.phap[0] * k, D.giua[1] - D.phap[1] * k); if (X < -40 || Y < -20 || X > gh[0] + 40 || Y > gh[1] + 20) continue;
       c.font = `600 12px ${CHU}`; const w = c.measureText(chu).width + 14; ds.push({ X: X - (trenDai ? 0 : D.phap[0] * (w / 2 + 3)), Y: Y + (trenDai ? 0 : D.phap[1] * 13), w, chu, mau, tot });
@@ -314,7 +334,7 @@ export function veKetQua(c, T, gh, x, kq, chon, trang, cho = -1) {
   const lq = lienQuan(x, chon, cho); if (!kq.trangThai.has(lq.id)) return;
   // tấm có nhiều mặt cắt: tô từng phần của tấm theo màu mặt cắt của nó
   const K = x.kqua(lq.id), p = lq.dang || (lq.cho.length === 1 ? lq.cho[0] : null);
-  if (lq.loai === 'tam' && p && K?.mat_chinh && K.trang === trang) { const ph = phanTam(kq, p), [u, d, v, t] = K.mat_chinh; if (lq.dang || ph.length > 1 || ph[0]?.mc.length > 1) for (const q of ph) { const tot = q.mc.length === 1, mau = tot ? mauMc(x.mau(q.mc[0])) : DO, o = [u + (v - u) * q.a, d, u + (v - u) * q.b, t], mo_ = lq.loc && !q.mc.includes(lq.loc), [X, Y] = T(o[0], o[3]), [U, V] = T(o[2], o[1]); c.fillStyle = mo(mau, mo_ ? .06 : .24); c.fillRect(X, Y, U - X, V - Y); c.strokeStyle = mo(mau, mo_ ? .4 : 1); c.lineWidth = 2.5; c.strokeRect(X, Y, U - X, V - Y); nhan(c, (X + U) / 2, Y + 16, tot ? (U - X < 62 ? q.mc[0] : 'Cắt ' + q.mc[0]) : q.mc.length ? q.mc.join(' hay ') + '?' : 'Chưa có cắt', mo_ ? '#8b959d' : mau, gh); } }
+  if (lq.loai === 'tam' && p && K?.mat_chinh && K.trang === trang) { const ph = phanTam(kq, p), [u, d, v, t] = K.mat_chinh; if (lq.dang || ph.length > 1 || ph[0]?.mc.length > 1) for (const q of ph) { const tot = q.mc.length === 1, mau = tot ? mauMc(x.mau(q.mc[0])) : DO, o = [u + (v - u) * q.a, d, u + (v - u) * q.b, t], mo_ = lq.loc && !q.mc.includes(lq.loc), [X, Y] = T(o[0], o[3]), [U, V] = T(o[2], o[1]); c.fillStyle = mo(mau, mo_ ? .06 : .24); c.fillRect(X, Y, U - X, V - Y); c.strokeStyle = mo(mau, mo_ ? .4 : 1); c.lineWidth = 2.5; c.strokeRect(X, Y, U - X, V - Y); nhan(c, (X + U) / 2, Y + 16, tot ? (U - X < 62 ? q.mc[0] : catMc(q.mc[0])) : q.mc.length ? q.mc.join(HAY()) + '?' : chuaCat(), mo_ ? '#8b959d' : mau, gh); } }
   for (const q of x.chiTieu(lq.id)) if (q.trang === trang) { const cv = q.chi_vao || q.dua_tren, xem = lq.dc.length && lq.dc.some(d => cv.some(v => v === d || v.startsWith(d + '.') || d.startsWith(v + '.'))), chac = ketLuanChac(x, kq, q); if (xem) { const [a, b] = T(q.o[0], q.o[3]), [u, v] = T(q.o[2], q.o[1]); c.fillStyle = '#ffc83055'; c.fillRect(a, b, u - a, v - b); } vien(c, T, q.o, xem ? VANG : chac ? '#23935a' : DO, xem ? 3 : 1.5); }
 }
 // Lớp phủ trên trang mặt cắt, chi tiết, ghi chú.
@@ -324,9 +344,9 @@ export function veTrangKhac(c, T, gh, x, kq, chon, trang, cho = -1) {
     const mau = mauMc(x.mau(m.id)), sang = !lq.co || lq.mc.includes(m.id), [X, Y] = T(m.o[0], m.o[3]), [U, V] = T(m.o[2], m.o[1]), co = x.vungCuaMc(m.id).length;
     if (!sang) { c.fillStyle = '#ffffffb8'; c.fillRect(X, Y, U - X, V - Y); continue; }
     if (lq.co && !lq.o.length) { c.fillStyle = mo(mau, .1); c.fillRect(X, Y, U - X, V - Y); }
-    vien(c, T, m.o, mau, lq.co ? 4 : 2); nhan(c, X + 40, Y, co ? `Cắt ${m.id}` : `Cắt ${m.id}: thừa`, co ? mau : DO, gh);
+    vien(c, T, m.o, mau, lq.co ? 4 : 2); nhan(c, X + 40, Y, catMc(m.id) + (co ? '' : L(': thừa', ': surplus')), co ? mau : DO, gh);
   }
-  for (const m of x.k.mat_cat) for (const q of m.chi_tiet || []) if (q.trang === trang) { const [X, Y] = T(q.o[0], q.o[3]), [U, V] = T(q.o[2], q.o[1]), mau = mauMc(x.mau(m.id)); if (lq.co && !lq.mc.includes(m.id)) { c.fillStyle = '#ffffffb8'; c.fillRect(X, Y, U - X, V - Y); continue; } if (lq.co && !lq.o.length) { c.fillStyle = mo(mau, .1); c.fillRect(X, Y, U - X, V - Y); } vien(c, T, q.o, mau, lq.co ? 4 : 2); nhan(c, X + 62, Y, q.ten, mau, gh); }
+  for (const m of x.k.mat_cat) for (const q of m.chi_tiet || []) if (q.trang === trang) { const [X, Y] = T(q.o[0], q.o[3]), [U, V] = T(q.o[2], q.o[1]), mau = mauMc(x.mau(m.id)); if (lq.co && !lq.mc.includes(m.id)) { c.fillStyle = '#ffffffb8'; c.fillRect(X, Y, U - X, V - Y); continue; } if (lq.co && !lq.o.length) { c.fillStyle = mo(mau, .1); c.fillRect(X, Y, U - X, V - Y); } vien(c, T, q.o, mau, lq.co ? 4 : 2); nhan(c, X + 62, Y, x.D(q.ten), mau, gh); }
   if (loai === 'shitaji') for (const a of x.dt.get(id).aiban) if (a.trang === trang) { const [X, Y] = T((a.o[0] + a.o[2]) / 2, (a.o[1] + a.o[3]) / 2), r = (T(a.o[2], 0)[0] - T(a.o[0], 0)[0]) / 2 + 3; c.beginPath(); c.arc(X, Y, r, 0, 7); c.fillStyle = mo(mauMc(x.mau(a.mat_cat)), .25); c.fill(); c.strokeStyle = MUC_DEN; c.lineWidth = 4; c.stroke(); }
   // chưa chỉ dẫn chứng nào thì khung shosai của đối tượng sáng lên
   if (!lq.o.length && kq.trangThai.has(id)) for (const n of x.shosaiO(id)) if (n.trang === trang) { const [X, Y] = T(n.o[0], n.o[3]), [U, V] = T(n.o[2], n.o[1]); c.fillStyle = '#ffc83040'; c.fillRect(X, Y, U - X, V - Y); vien(c, T, n.o, VANG, 4); }
@@ -374,62 +394,67 @@ export function dichDen(x, kq, chon, cho = -1, trangMb = 0) {
   const ds = x.shosaiO(lq.id), soSh = ds.length;
   if (!r.sh && soSh) { const n = ds.filter(q => q.trang === ds[0].trang), o = hopChung(n.map(q => q.o)); r.sh = { trang: n[0].trang, o: [o[0] - 15, o[1] - 15, o[2] + 15, o[3] + 15] }; }
   const kqua = x.kqua(lq.id); if (kqua) r.kq = { trang: kqua.trang, o: kqua.o };
-  if (lq.loai === 'y') { const dem = (w, t) => { const n = new Set(lq.moi.filter(q => cuaCua(x, q.trang) === w).map(q => q.dan_chung)).size; return n ? `${n} ${t}` : ''; }; return { ...r, ten: { mb: 'Câu hỏi ' + lq.id, mc: dem('mc', 'hình'), sh: dem('sh', 'trích dẫn') }, xau: { sh: false, mc: false, mb: false } }; }
+  if (lq.loai === 'y') { const dem = (w, t, en) => { const n = new Set(lq.moi.filter(q => cuaCua(x, q.trang) === w).map(q => q.dan_chung)).size; return n ? L(`${n} ${t}`, soIt(n, en)) : ''; }; return { ...r, ten: { mb: L('Câu hỏi ', 'Question ') + lq.id, mc: dem('mc', 'hình', 'figure'), sh: dem('sh', 'trích dẫn', 'quote') }, xau: { sh: false, mc: false, mb: false } }; }
   if (lq.co && !lq.mc.length) r.vang = 'mc'; else if (lq.co && !lq.vung.size) r.vang = 'mb';
-  const tt2 = lq.loai === 'tam' ? kq.trangThai.get(lq.id).muc[2].tt : 'co', hai = tt2 === 'mau_thuan' && lq.mc.length > 1, soTr = new Set(lq.cho.map(p => p.trang)).size, dem = c => `${lq.cho.length} ${c}${soTr > 1 ? `, ${soTr} trang` : ''}`, mc = lq.mc.length ? 'Cắt ' + lq.mc.join(hai ? ' hay ' : ', ') + (hai ? '?' : '') + (!lq.dang && tt2 === 'thieu' && lq.cho.some(p => !p.mc.length) ? `, chỗ ${kq.trangThai.get(lq.id).choSot.join(', ')} chưa có` : '') + (new Set(lq.mc.map(m => x.mc.get(m).trang)).size > 1 ? `, ${new Set(lq.mc.map(m => x.mc.get(m).trang)).size} trang` : '') : 'Chưa có cắt';
-  r.ten = !lq.co ? { mc: '', mb: '', sh: '' } : { mc, sh: soSh ? (lq.loai === 'tam' ? `${soSh} shosai` : 'Quy cách') : '', mb: lq.loai === 'tam' ? (lq.cho.length > 1 ? (lq.dang ? `Chỗ ${cho + 1}/${lq.cho.length}` : dem('chỗ')) : 'Vị trí') : lq.vung.size ? dem('vùng') : 'Không có vùng' };
+  const tt2 = lq.loai === 'tam' ? kq.trangThai.get(lq.id).muc[2].tt : 'co', hai = tt2 === 'mau_thuan' && lq.mc.length > 1, soTr = new Set(lq.cho.map(p => p.trang)).size, trangSo = n => n > 1 ? L(`, ${n} trang`, `, ${n} pages`) : '', dem = (vi, en) => L(`${lq.cho.length} ${vi}`, soIt(lq.cho.length, en)) + trangSo(soTr), mc = lq.mc.length ? L('Cắt ', lq.mc.length > 1 && !hai ? 'Sections ' : 'Section ') + lq.mc.join(hai ? HAY() : ', ') + (hai ? '?' : '') + (!lq.dang && tt2 === 'thieu' && lq.cho.some(p => !p.mc.length) ? L(`, chỗ ${kq.trangThai.get(lq.id).choSot.join(', ')} chưa có`, `, none for place ${kq.trangThai.get(lq.id).choSot.join(', ')}`) : '') + trangSo(new Set(lq.mc.map(m => x.mc.get(m).trang)).size) : chuaCat();
+  r.ten = !lq.co ? { mc: '', mb: '', sh: '' } : { mc, sh: soSh ? (lq.loai === 'tam' ? `${soSh} shosai` : L('Quy cách', 'Specification')) : '', mb: lq.loai === 'tam' ? (lq.cho.length > 1 ? (lq.dang ? L('Chỗ ', 'Place ') + `${cho + 1}/${lq.cho.length}` : dem('chỗ', 'place')) : L('Vị trí', 'Position')) : lq.vung.size ? dem('vùng', 'region') : L('Không có vùng', 'No region') };
   r.xau = { sh: false, mc: lq.co && (hai || (!!lq.loc && tt2 === 'mau_thuan') || !lq.mc.length), mb: lq.co && !lq.vung.size && lq.loai !== 'tam' };
   return r;
 }
 
 // ============================================================ 3. GIAO DIỆN
 const e = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-const TT = { co: ['ok', 'Có'], thieu: ['thieu', 'Thiếu'], mau_thuan: ['mt', 'Mâu thuẫn'] };
-const cham = tt => `<i class="cham ${TT[tt][0]}" title="${TT[tt][1]}"></i>`;
+const TT = { co: ['ok', 'Có', 'Present'], thieu: ['thieu', 'Thiếu', 'Missing'], mau_thuan: ['mt', 'Mâu thuẫn', 'Contradiction'] };
+const cham = tt => `<i class="cham ${TT[tt][0]}" title="${L(TT[tt][1], TT[tt][2])}"></i>`;
 const nut = (chon, chu, lop = '', them = '') => `<button type="button" class="${lop}" data-chon="${e(chon)}"${them}>${chu}</button>`;
-const nutDt = (x, kq, id) => nut(`${x.dt.get(id).loai}:${id}`, cham(kq.trangThai.get(id).chung) + (x.dt.get(id).loai === 'y' ? 'Câu hỏi ' : '') + e(id), 'the');
+const nutDt = (x, kq, id) => nut(`${x.dt.get(id).loai}:${id}`, cham(kq.trangThai.get(id).chung) + (x.dt.get(id).loai === 'y' ? L('Câu hỏi ', 'Question ') : '') + e(id), 'the');
 const mauO = (x, m) => `<i class="mau" style="background:${mauMc(x.mau(m))}"></i>`;
 export function chuLoi(x, l) {
+  const o = l.tam?.join(', ') || `${l.tu}–${l.den} mm`, thieu = l.loai === 'thieu', nh = thieu ? L('Thiếu', 'Missing') : L('Mâu thuẫn', 'Contradiction');
   switch (l.loai) {
-    case 'mau_thuan': return ['mt', 'Mâu thuẫn', `${l.tam.join(', ') || `${l.tu}–${l.den} mm`}: cắt ${l.mat_cat.join(' hay ')}?`];
-    case 'sot': return ['mt', 'Sót', `${l.tam.join(', ') || `${l.tu}–${l.den} mm`}: chưa có mặt cắt`];
-    case 'thua': return ['mt', 'Thừa', `Mặt cắt ${l.mat_cat}: không có vùng`];
-    case 'so_luong': return ['mt', 'Số lượng', `${l.dt}: ghi ${l.ghi}, đếm được ${l.dem} chỗ`];
-    case 'chua_gt': return ['thieu', 'Chưa giải thích', `${l.dt}: ${l.ds.join(', ')}`];
-    case 'chua_kl': return ['thieu', 'Chưa kết luận', `${l.dt}: chưa có kết luận nào`];
-    case 'lech_vung': return ['thieu', 'Lệch vùng', `${l.dt}: vùng chứa không khớp mặt cắt`];
-    default: if (l.ten) return [l.loai === 'thieu' ? 'thieu' : 'mt', l.loai === 'thieu' ? 'Thiếu' : 'Mâu thuẫn', `Câu hỏi ${l.dt}: ${l.ten[0].toLowerCase() + l.ten.slice(1)}`]; return ['thieu', l.loai === 'thieu' ? 'Thiếu' : 'Mâu thuẫn', `${l.dt}: ${(MUC[l.muc] || MUC_SHITAJI[l.muc] || '').toLowerCase()}`];
+    case 'mau_thuan': return ['mt', nh, `${o}: ${L('cắt', 'section')} ${l.mat_cat.join(HAY())}?`];
+    case 'sot': return ['mt', L('Sót', 'Missed'), `${o}: ${L('chưa có mặt cắt', 'no section')}`];
+    case 'thua': return ['mt', L('Thừa', 'Surplus'), L(`Mặt cắt ${l.mat_cat}: không có vùng`, `Section ${l.mat_cat}: no region`)];
+    case 'so_luong': return ['mt', L('Số lượng', 'Quantity'), `${l.dt}: ${soLuong(l)}`];
+    case 'chua_gt': return ['thieu', L('Chưa giải thích', 'Unexplained'), `${l.dt}: ${l.ds.map(x.D).join(', ')}`];
+    case 'chua_kl': return ['thieu', L('Chưa kết luận', 'No conclusion'), `${l.dt}: ${L('chưa có kết luận nào', 'no conclusion yet')}`];
+    case 'lech_vung': return ['thieu', L('Lệch vùng', 'Region mismatch'), `${l.dt}: ${L('vùng chứa không khớp mặt cắt', 'its regions do not match its sections')}`];
+    default: if (l.ten) { const t = x.D(l.ten); return [thieu ? 'thieu' : 'mt', nh, `${L('Câu hỏi', 'Question')} ${l.dt}: ${t[0].toLowerCase() + t.slice(1)}`]; } return ['thieu', nh, `${l.dt}: ${tenMuc(l.muc).toLowerCase()}`];
   }
 }
+const soLuong = l => L(`ghi ${l.ghi}, đếm được ${l.dem} chỗ`, `states ${l.ghi}, counted ${soIt(l.dem, 'place')}`);
 export const mucDau = (x, kq, chon) => { const [loai, id] = tach(chon), t = kq.trangThai.get(id); if (!t || loai === 'mc' || loai === 'y') return ''; return Object.keys(t.muc).find(m => t.muc[m].tt === 'mau_thuan') || Object.keys(t.muc).find(m => t.muc[m].tt !== 'co') || Object.keys(t.muc).find(m => t.muc[m].chuaGt?.length) || (loai === 'tam' && x.cho('tam', id).length === 1 && x.vungCuaTam(id).length > 1 ? '2' : ''); };
 export const dcDau = (x, kq, chon, muc) => { const [loai, id] = tach(chon), q = kq.trangThai.get(id)?.muc[muc]; if (!q) return ''; if (loai === 'tam' && String(muc) === '2' && (q.tt === 'mau_thuan' || x.cho('tam', id).length > 1)) return ''; const d = q.dcs.find(d => x.nguon(d.id).length); return d ? d.id : ''; };
 // Danh mục: mỗi đối tượng một dòng, bấm vào thì mở ra các mục dẫn chứng của nó.
 // thu: { gon: đang giấu phần chi tiết của đối tượng đang chọn, nhom: các nhóm đang thu }
 export function danhMucHtml(x, kq, chon, muc, cho = -1, thu = {}) {
   const [loai, id, dc] = tach(chon), k = x.k, cac = ds => `<div class="cac">${ds.map(d => nutDt(x, kq, d)).join('')}</div>`;
-  const lyDo = d => { const l = kq.loi.find(l => l.dt === d || l.tam?.includes(d)); return l?.ten ? (l.loai === 'thieu' ? 'còn thiếu' : 'mâu thuẫn') : l ? { mau_thuan: `cắt ${l.mat_cat?.join(' hay ')}?`, sot: (kq.trangThai.get(d).choSot?.length ? `chỗ ${kq.trangThai.get(d).choSot.join(', ')} ` : '') + 'chưa có cắt', thieu: 'thiếu ' + (MUC[l.muc] || MUC_SHITAJI[l.muc] || '').toLowerCase(), chua_gt: 'còn dữ kiện chưa giải thích', chua_kl: 'chưa có kết luận', lech_vung: 'lệch vùng', so_luong: `ghi ${l.ghi}, đếm được ${l.dem} chỗ` }[l.loai] || 'mâu thuẫn' : ''; };
+  const lyDo = d => {
+    const l = kq.loi.find(l => l.dt === d || l.tam?.includes(d)), so = kq.trangThai.get(d).choSot, mt = L('mâu thuẫn', 'contradiction'); if (!l) return ''; if (l.ten) return l.loai === 'thieu' ? L('còn thiếu', 'incomplete') : mt;
+    return { mau_thuan: `${L('cắt', 'section')} ${l.mat_cat?.join(HAY())}?`, sot: so?.length ? L(`chỗ ${so.join(', ')} chưa có cắt`, `no section for place ${so.join(', ')}`) : L('chưa có cắt', 'no section'), thieu: L('thiếu ', 'missing: ') + tenMuc(l.muc).toLowerCase(), chua_gt: L('còn dữ kiện chưa giải thích', 'facts left unexplained'), chua_kl: L('chưa có kết luận', 'no conclusion'), lech_vung: L('lệch vùng', 'region mismatch'), so_luong: soLuong(l) }[l.loai] || mt;
+  };
   const than = d => {
-    const tt = kq.trangThai.get(d), tam = loai === 'tam', ten = tam ? MUC : loai === 'y' ? Object.fromEntries(Object.entries(tt.muc).map(([m, q]) => [m, q.dcs[0].ten])) : MUC_SHITAJI, vs = tam ? x.vungCuaTam(d) : [];
-    const nguonNut = (key, n) => `<button type="button" class="nguon" data-dc="${e(key)}" aria-pressed="${dc.split(',').some(d => d === key || key.startsWith(d + '.'))}">Trang ${n.trang}: ${e(n.doc)}</button>`;
-    const cs = x.cho(loai, d), dsCho = loc => cs.map((p, i) => loc(p) ? `<button type="button" class="nguon" data-cho="${i}" aria-pressed="${i === cho}">${cham(p.mc.length === 1 ? 'co' : p.mc.length ? 'mau_thuan' : 'thieu')}Chỗ ${i + 1}, ${e(x.trang.get(p.trang)?.ten || 'trang ' + p.trang)}: ${p.mc.length ? 'cắt ' + e(p.mc.join(', ')) : 'chưa có cắt'}</button>` : '').join('');
+    const tt = kq.trangThai.get(d), tam = loai === 'tam', ten = Object.fromEntries(Object.entries(loai === 'y' ? tt.muc : tam ? MUC : MUC_SHITAJI).map(([m, q]) => [m, loai === 'y' ? x.D(q.dcs[0].ten) : L(...q)])), vs = tam ? x.vungCuaTam(d) : [];
+    const nguonNut = (key, n) => `<button type="button" class="nguon" data-dc="${e(key)}" aria-pressed="${dc.split(',').some(d => d === key || key.startsWith(d + '.'))}">${L('Trang', 'Page')} ${n.trang}: ${e(x.D(n.doc))}</button>`;
+    const cs = x.cho(loai, d), dsCho = loc => cs.map((p, i) => loc(p) ? `<button type="button" class="nguon" data-cho="${i}" aria-pressed="${i === cho}">${cham(p.mc.length === 1 ? 'co' : p.mc.length ? 'mau_thuan' : 'thieu')}${L('Chỗ', 'Place')} ${i + 1}, ${e(x.D(x.trang.get(p.trang)?.ten) || L('trang ', 'page ') + p.trang)}: ${p.mc.length ? L('cắt ', 'section ') + e(p.mc.join(', ')) : L('chưa có cắt', 'no section')}</button>` : '').join('');
     const trong = m => {
-      const q = tt.muc[m]; let h = (q.vi ? `<p>${e(q.vi)}.</p>` : '') + (q.chuaGt?.length ? `<p class="ly">Chưa kết luận nào giải thích: ${e(q.chuaGt.map(d => d.ten).join(', '))}.</p>` : '');
+      const q = tt.muc[m]; let h = (q.vi ? `<p>${e(x.D(q.vi).replace(/\.$/, ''))}.</p>` : '') + (q.chuaGt?.length ? `<p class="ly">${L('Chưa kết luận nào giải thích', 'No conclusion explains')}: ${e(q.chuaGt.map(d => x.D(d.ten)).join(', '))}.</p>` : '');
       if (tam && m === '1' && cs.length > 1) return h + dsCho(() => true);
       if (tam && m === '2' && cs.length > 1) h += dsCho(p => !p.mc.length);
       if (tam && m === '2' && q.tt === 'mau_thuan') return h + vs.map(v => nguonNut('vung!' + v.id, v.nguon)).join('');
-      const mcs = [...new Set(vs.map(v => v.mat_cat))]; if (tam && m === '2' && mcs.length > 1) h += mcs.map(q => `<p>${mauO(x, q)}Cắt ${e(q)}: ${e(laPhanNao(x, kq, 'tam:' + d, q))}</p>`).join('');
+      const mcs = [...new Set(vs.map(v => v.mat_cat))]; if (tam && m === '2' && mcs.length > 1) h += mcs.map(q => `<p>${mauO(x, q)}${e(catMc(q))}: ${e(laPhanNao(x, kq, 'tam:' + d, q))}</p>`).join('');
       h += q.dcs.map(d => { const ds = x.nguon(d.id); return ds.map((n, i) => nguonNut(ds.length > 1 ? `${d.id}.${i + 1}` : d.id, n)).join(''); }).join('');
       const chung = [...new Set(q.dcs.flatMap(q => x.dungDc(q.id)))].filter(q => q !== d);
-      return h + (chung.length ? `<details><summary>Dùng chung với ${chung.length} đối tượng khác</summary>${cac(chung)}</details>` : '');
+      return h + (chung.length ? `<details><summary>${L(`Dùng chung với ${chung.length} đối tượng khác`, `Shared with ${soIt(chung.length, 'other object')}`)}</summary>${cac(chung)}</details>` : '');
     };
     return `<div class="muc">${Object.keys(ten).map(m => `<button type="button" class="dong" data-muc="${m}" aria-expanded="${m === String(muc)}">${cham(tt.muc[m].tt === 'co' && tt.muc[m].chuaGt?.length ? 'thieu' : tt.muc[m].tt)}${tam || loai === 'y' ? m : m.slice(1)}. ${e(ten[m])}</button>${m === String(muc) ? `<div class="than">${trong(m)}</div>` : ''}`).join('')}` +
-      k.ket_luan.filter(q => q.doi_tuong === d && !ketLuanChac(x, kq, q)).map(q => `<p class="hd hoi"><b>Kết luận chưa chắc.</b> ${e(q.noi_dung)}</p>`).join('') + (tt.chuaGt ? `<p class="hd hoi"><b>Kết luận chưa đứng vững.</b> Còn dữ kiện chưa giải thích: ${e(tt.chuaGt.join(', '))}.</p>` : '') + k.hanh_dong.filter(q => q.doi_tuong === d).map(q => `<p class="hd ${q.loai === 'hoi' ? 'hoi' : ''}" title="Quyết định: áp dụng lời giải để xử lý công việc cần làm"><b>Quyết định.</b> ${e(q.noi_dung)}</p>`).join('') + '</div>';
+      k.ket_luan.filter(q => q.doi_tuong === d && !ketLuanChac(x, kq, q)).map(q => `<p class="hd hoi"><b>${L('Kết luận chưa chắc.', 'Uncertain conclusion.')}</b> ${e(x.D(q.noi_dung))}</p>`).join('') + (tt.chuaGt ? `<p class="hd hoi"><b>${L('Kết luận chưa đứng vững.', 'The conclusion does not stand yet.')}</b> ${L('Còn dữ kiện chưa giải thích', 'Facts left unexplained')}: ${e(tt.chuaGt.map(x.D).join(', '))}.</p>` : '') + k.hanh_dong.filter(q => q.doi_tuong === d).map(q => `<p class="hd ${q.loai === 'hoi' ? 'hoi' : ''}" title="${L('Quyết định: áp dụng lời giải để xử lý công việc cần làm', 'Decision: applying the explanation to the work at hand')}"><b>${L('Quyết định.', 'Decision.')}</b> ${e(x.D(q.noi_dung))}</p>`).join('') + '</div>';
   };
-  const dong = d => { const mo = d.id === id && loai !== 'mc', l = lyDo(d.id), mr = mo && !thu.gon; return nut(`${d.loai}:${d.id}`, `${cham(kq.trangThai.get(d.id).chung)}<b>${e(d.id)}${d.loai === 'y' ? '.' : ''}</b>${d.loai === 'y' ? ' ' + e(d.ten) : ''}${x.cho(d.loai, d.id).length > 1 ? ` <span class="so">${x.cho(d.loai, d.id).length} ${d.loai === 'tam' ? 'chỗ' : 'vùng'}</span>` : ''}${l ? ` <span class="ly">${e(l)}</span>` : ''}`, mo ? 'dt chon' : 'dt', ` aria-expanded="${mr}"`) + (mr ? than(d.id) : ''); };
+  const dong = d => { const mo = d.id === id && loai !== 'mc', l = lyDo(d.id), mr = mo && !thu.gon; return nut(`${d.loai}:${d.id}`, `${cham(kq.trangThai.get(d.id).chung)}<b>${e(d.id)}${d.loai === 'y' ? '.' : ''}</b>${d.loai === 'y' ? ' ' + e(x.D(d.ten)) : ''}${x.cho(d.loai, d.id).length > 1 ? ` <span class="so">${x.cho(d.loai, d.id).length} ${d.loai === 'tam' ? L('chỗ', 'places') : L('vùng', 'regions')}</span>` : ''}${l ? ` <span class="ly">${e(l)}</span>` : ''}`, mo ? 'dt chon' : 'dt', ` aria-expanded="${mr}"`) + (mr ? than(d.id) : ''); };
   const nhom = (ma, ten, n, html) => { const g = thu.nhom?.has(ma); return `<h3><button type="button" class="nhom" data-nhom="${e(ma)}" aria-expanded="${!g}">${ten} <span class="so">${n}</span></button></h3>${g ? '' : html}`; };
-  const thua = kq.loi.filter(l => l.loai === 'thua').map(l => nut('mc:' + l.mat_cat, `${cham('mau_thuan')}<b>Cắt ${e(l.mat_cat)}</b> <span class="ly">thừa</span>`, 'dt', ` aria-expanded="${chon === 'mc:' + l.mat_cat}"`)).join('');
-  const mcChon = loai === 'mc' ? (() => { const vs = x.vungCuaMc(id); return `<div class="hd"><b>Mặt cắt ${e(id)}</b>${vs.length ? cac([...new Set(vs.flatMap(v => x.tamTrong(v.tuyen, v.tu, v.den).map(p => p.doi_tuong)))].concat(x.shitaji.filter(q => x.mcCuaShitaji(q.id).includes(id)).map(q => q.id))) : '<p>Không gắn với chỗ nào trên mặt bằng.</p>'}</div>`; })() : '';
-  return `<p class="nhe">${kq.loi.length ? `${kq.loi.length} chỗ cần xem, ghi chữ đỏ` : 'Không có chỗ sót, mâu thuẫn hay thừa'}</p>${mcChon}${x.tam.length ? nhom('tam', 'Tấm', x.tam.length, x.tam.map(dong).join('')) : ''}${(k.nhom || []).map(g => { const ds = x.y.filter(d => d.nhom === g.ma); return nhom('y-' + g.ma, e(g.ten), ds.length, ds.map(dong).join('')); }).join('')}${x.shitaji.length ? nhom('shitaji', 'Shitaji', x.shitaji.length, x.shitaji.map(dong).join('')) : ''}${thua ? nhom('thua', 'Mặt cắt thừa', kq.loi.filter(l => l.loai === 'thua').length, thua) : ''}`;
+  const thua = kq.loi.filter(l => l.loai === 'thua').map(l => nut('mc:' + l.mat_cat, `${cham('mau_thuan')}<b>${e(catMc(l.mat_cat))}</b> <span class="ly">${L('thừa', 'surplus')}</span>`, 'dt', ` aria-expanded="${chon === 'mc:' + l.mat_cat}"`)).join('');
+  const mcChon = loai === 'mc' ? (() => { const vs = x.vungCuaMc(id); return `<div class="hd"><b>${L('Mặt cắt', 'Section')} ${e(id)}</b>${vs.length ? cac([...new Set(vs.flatMap(v => x.tamTrong(v.tuyen, v.tu, v.den).map(p => p.doi_tuong)))].concat(x.shitaji.filter(q => x.mcCuaShitaji(q.id).includes(id)).map(q => q.id))) : `<p>${L('Không gắn với chỗ nào trên mặt bằng.', 'Not tied to any place on the plan.')}</p>`}</div>`; })() : '';
+  return `<p class="nhe">${kq.loi.length ? L(`${kq.loi.length} chỗ cần xem, ghi chữ đỏ`, `${soIt(kq.loi.length, 'item')} to check, in red`) : L('Không có chỗ sót, mâu thuẫn hay thừa', 'Nothing missed, contradictory or surplus')}</p>${mcChon}${x.tam.length ? nhom('tam', L('Tấm', 'Panels'), x.tam.length, x.tam.map(dong).join('')) : ''}${(k.nhom || []).map(g => { const ds = x.y.filter(d => d.nhom === g.ma); return nhom('y-' + g.ma, e(x.D(g.ten)), ds.length, ds.map(dong).join('')); }).join('')}${x.shitaji.length ? nhom('shitaji', 'Shitaji', x.shitaji.length, x.shitaji.map(dong).join('')) : ''}${thua ? nhom('thua', L('Mặt cắt thừa', 'Surplus sections'), kq.loi.filter(l => l.loai === 'thua').length, thua) : ''}`;
 }
 
 // ---- khung nhìn một trang PDF: kéo, phóng to, vẽ nét
@@ -495,11 +520,15 @@ export class Khung {
 
 export async function khoiDong(cauHinh = {}) {
   const the = new Map(), $ = i => the.get(i) || (the.set(i, document.getElementById(i)), the.get(i)), S = { chon: '', muc: '', cho: -1, lon: '', lonRoi: false, thu: { gon: false, nhom: new Set() }, x: null, kq: null, doc: null, ten: '' };
-  const bao = (c, lop = '') => { const b = $('bao'); b.textContent = c; b.className = lop; b.hidden = !c; };
+  let loiNhan = () => '';       // câu đang báo, viết lại được khi đổi ngôn ngữ
+  const bao = (vi, en = vi, lop = '') => { loiNhan = typeof vi === 'function' ? vi : () => L(vi, en); const b = $('bao'), c = loiNhan(); b.textContent = c; b.className = lop; b.hidden = !c; };
+  const luu = { doc: () => { try { return localStorage.getItem('nghiapdf-ngon-ngu'); } catch { return null; } }, ghi: n => { try { localStorage.setItem('nghiapdf-ngon-ngu', n); } catch { } } }, diaChi = cauHinh.diaChi || globalThis.location?.href || 'about:blank';
+  datNgonNgu(cauHinh.ngonNgu || chonNgonNgu(diaChi, luu.doc(), [...(globalThis.navigator?.languages || [])]));
   for (const n of document.querySelectorAll('[id]')) the.set(n.id, n);       // nhớ sẵn mọi phần tử trước khi có ô nào sang cửa sổ khác
-  bao('Đang mở bản vẽ mẫu…');
+  chuTinh(document); if (NN === 'en') for (const n of the.values()) if (n.dataset?.enDau) n.textContent = n.dataset.enDau;       // nút đổi chữ theo trạng thái: data-en-dau chỉ dùng lúc mở trang
+  bao('Đang mở bản vẽ mẫu…', 'Opening the sample drawing…');
   let lib; try { const w = await import(cauHinh.worker || './pdfjs/pdf.worker.min.mjs'); globalThis.pdfjsWorker = w; lib = await import(cauHinh.pdfjs || './pdfjs/pdf.min.mjs'); lib.GlobalWorkerOptions.workerSrc = cauHinh.worker || './pdfjs/pdf.worker.min.mjs'; }
-  catch (l) { bao('Không nạp được PDF.js nên chưa mở được tệp nào. Lỗi: ' + l.message, 'xau'); throw l; }
+  catch (l) { bao('Không nạp được PDF.js nên chưa mở được tệp nào. Lỗi: ' + l.message, 'PDF.js could not be loaded, so no file can be opened. Error: ' + l.message, 'xau'); throw l; }
   const moTep = b => lib.getDocument({ data: b, disableFontFace: true, isEvalSupported: false, verbosity: 0 }).promise;
   // Ô đang nhỏ thì bấm vào chỉ để ô đó to lên; ô đang to thì bấm trúng cái gì chọn cái đó.
   const bamKhung = w => (x, y, tr, thu) => { if (!S.x) return ''; const t = trung(S.x, S.kq, tr, x, y); if (thu) return t; if (t.startsWith('ct:')) chonCt(t.slice(3)); else if (t) { const i = x_ => cuaCua(S.x, tr) === 'mb' ? choTai(S.x, x_, tr, x, y) : -1; chon(t, undefined, undefined, i(t)); } else moLon(w); return t; };
@@ -523,11 +552,12 @@ export async function khoiDong(cauHinh = {}) {
   const dangLon = w => ngoai && w === 'kq' ? S.lonRoi : S.lon === w;
   function moLon(w) { if (ngoai && w === 'kq') S.lonRoi = !S.lonRoi; else S.lon = S.lon === w ? '' : w; veCo(); }
   function veCo() {
-    for (const v of ['kq', 'mb', 'mc', 'sh']) { const n = $('lon-' + v), o = $('w-' + v).classList, l = dangLon(v); o.toggle('day', l); n.textContent = l ? 'Thu nhỏ' : 'Phóng to'; n.setAttribute('aria-pressed', l); }
+    for (const v of ['kq', 'mb', 'mc', 'sh']) { const n = $('lon-' + v), o = $('w-' + v).classList, l = dangLon(v); o.toggle('day', l); n.textContent = l ? L('Thu nhỏ', 'Shrink') : L('Phóng to', 'Enlarge'); n.setAttribute('aria-pressed', l); }
   }
+  const tenO = () => { const x = S.x; for (const w of Object.keys(cua)) $('tieu-' + w).textContent = x ? x.D(x.boCuc.cua_so.find(c => O[c.vai] === w)?.ten) || '' : L('Cửa sổ ', 'Window ') + (w === 'mb' ? 1 : 2); };
   function hienBoCuc() {       // hiện đúng các ô mà tệp có
     const x = S.x, co = w => x ? x.boCuc.cua_so.some(c => O[c.vai] === w) : w === 'mc' || w === 'mb';
-    for (const w of Object.keys(cua)) { $('w-' + w).hidden = !co(w); $('ten-' + w).textContent = ''; $('tieu-' + w).textContent = x ? x.boCuc.cua_so.find(c => O[c.vai] === w)?.ten || '' : w === 'mb' ? 'Cửa sổ 1' : 'Cửa sổ 2'; }
+    for (const w of Object.keys(cua)) { $('w-' + w).hidden = !co(w); $('ten-' + w).textContent = ''; } tenO();
     $('nhom-xem').dataset.so = ['mb', 'mc', 'sh'].filter(co).length; S.lon = ''; S.lonRoi = false; veCo();
   }
   const cacCho = () => { const [l, id] = tach(S.chon); return S.x ? S.x.cho(l, id) : []; }, soCho = i => { const ds = cacCho(); return ds.length > 1 ? ds.filter(p => p.trang === i).length : 0; };
@@ -535,29 +565,30 @@ export async function khoiDong(cauHinh = {}) {
   function veVi() {
     // thanh ở ô Cắt: đối tượng dùng những mặt cắt nào, mỗi mặt cắt ở trang nào
     const goc = S.chon.split('#')[0], [loai, id, dcs] = tach(S.chon), ms = S.x && goc ? lienQuan(S.x, goc).mc : [], dang = cacCho()[S.cho], v = $('vi-mc'), nghi = loai === 'tam' && S.kq.trangThai.get(id).muc[2].tt === 'mau_thuan', nut2 = (d, an, chu) => `<button type="button" ${d} aria-pressed="${!!an}" title="${chu.replace(/<[^>]*>/g, '')}">${chu}</button>`;
-    const ds1 = ms.flatMap(m => { const q = S.x.mc.get(m), p = laPhanNao(S.x, S.kq, goc, m); return [nut2(`data-loc="${e(m)}"`, S.cho === 'mc:' + m || dang?.mc.includes(m), `${mauO(S.x, m)}<b>Cắt ${e(m)}</b>${p && ms.length > 1 ? ': ' + e(p + (nghi ? '?' : '')) : ''} <span class="so">trang ${q.trang}</span>`), ...(q.chi_tiet || []).map((t, i) => nut2(`data-loc="${e(m)}|${i}"`, S.cho === `mc:${m}|${i}`, `${mauO(S.x, m)}${e(t.ten)} <span class="so">trang ${t.trang}</span>`))]; });
-    if (loai === 'y') ds1.push(...[...new Map(lienQuan(S.x, goc).moi.filter(n => cuaCua(S.x, n.trang) === 'mc').map(n => [n.dan_chung, n])).values()].map(n => nut2(`data-dcsh="${e(n.dan_chung)}"`, dcs.split(',').includes(n.dan_chung), `${e(n.ten)} <span class="so">trang ${n.trang}</span>`)));
-    v.hidden = ds1.length < 2; if (!v.hidden) v.innerHTML = ds1.join('') + (typeof S.cho === 'string' ? '<button type="button" data-loc="">Bỏ lọc</button>' : '');
+    const ds1 = ms.flatMap(m => { const q = S.x.mc.get(m), p = laPhanNao(S.x, S.kq, goc, m); return [nut2(`data-loc="${e(m)}"`, S.cho === 'mc:' + m || dang?.mc.includes(m), `${mauO(S.x, m)}<b>${e(catMc(m))}</b>${p && ms.length > 1 ? ': ' + e(p + (nghi ? '?' : '')) : ''} <span class="so">${L('trang', 'page')} ${q.trang}</span>`), ...(q.chi_tiet || []).map((t, i) => nut2(`data-loc="${e(m)}|${i}"`, S.cho === `mc:${m}|${i}`, `${mauO(S.x, m)}${e(S.x.D(t.ten))} <span class="so">${L('trang', 'page')} ${t.trang}</span>`))]; });
+    if (loai === 'y') ds1.push(...[...new Map(lienQuan(S.x, goc).moi.filter(n => cuaCua(S.x, n.trang) === 'mc').map(n => [n.dan_chung, n])).values()].map(n => nut2(`data-dcsh="${e(n.dan_chung)}"`, dcs.split(',').includes(n.dan_chung), `${e(n.ten)} <span class="so">${L('trang', 'page')} ${n.trang}</span>`)));
+    v.hidden = ds1.length < 2; if (!v.hidden) v.innerHTML = ds1.join('') + (typeof S.cho === 'string' ? '<button type="button" data-loc="">' + L('Bỏ lọc', 'Clear filter') + '</button>' : '');
     // thanh ở ô Shosai: những chỗ của đối tượng nằm trong ô này
-    const os = S.x?.cua('chi_tiet') && S.kq.trangThai.has(id) ? S.x.oShosai(id) : [], z = $('vi-sh'); z.hidden = os.length < 2; if (!z.hidden) z.innerHTML = os.map(d => nut2(`data-dcsh="${e(d.id)}"`, dcs.split(',').some(q => q.split('.')[0] === d.id), `${e(d.ten)} <span class="so">trang ${S.x.nguon(d.id)[0].trang}</span>`)).join(''); for (const h of [v, z]) { const n = h.querySelector?.('[aria-pressed=true]'); if (n) h.scrollLeft = Math.max(0, n.offsetLeft - h.offsetLeft - 40); }       // nút đang chọn luôn nằm trong tầm nhìn
-    const ds = cacCho(), b = $('vi-mb'); b.hidden = ds.length < 2; if (b.hidden) return; const ten = tach(S.chon)[0] === 'tam' ? 'Chỗ' : 'Vùng', tr = [...new Set(ds.map(p => p.trang))];
-    b.innerHTML = `<button type="button" data-di="-1" aria-label="${ten} trước">‹</button><b>${!(S.cho >= 0) ? `${ds.length} ${ten.toLowerCase()}` : `${ten} ${S.cho + 1}/${ds.length}`}</b><button type="button" data-di="1" aria-label="${ten} sau">›</button>` + tr.map(i => { const o = ds.filter(p => p.trang === i); return `<button type="button" data-trmb="${i}" aria-pressed="${i === mb.trang}">${o.some(p => !p.mc.length) ? cham('mau_thuan') : ''}${e(S.x.trang.get(i)?.ten || 'Trang ' + i)}: ${o.length}</button>`; }).join('');
+    const os = S.x?.cua('chi_tiet') && S.kq.trangThai.has(id) ? S.x.oShosai(id) : [], z = $('vi-sh'); z.hidden = os.length < 2; if (!z.hidden) z.innerHTML = os.map(d => nut2(`data-dcsh="${e(d.id)}"`, dcs.split(',').some(q => q.split('.')[0] === d.id), `${e(S.x.D(d.ten))} <span class="so">${L('trang', 'page')} ${S.x.nguon(d.id)[0].trang}</span>`)).join(''); for (const h of [v, z]) { const n = h.querySelector?.('[aria-pressed=true]'); if (n) h.scrollLeft = Math.max(0, n.offsetLeft - h.offsetLeft - 40); }       // nút đang chọn luôn nằm trong tầm nhìn
+    const ds = cacCho(), b = $('vi-mb'); b.hidden = ds.length < 2; if (b.hidden) return; const tam = tach(S.chon)[0] === 'tam', ten = tam ? L('Chỗ', 'Place') : L('Vùng', 'Region'), tr = [...new Set(ds.map(p => p.trang))];
+    b.innerHTML = `<button type="button" data-di="-1" aria-label="${L(ten + ' trước', 'Previous ' + ten.toLowerCase())}">‹</button><b>${!(S.cho >= 0) ? L(`${ds.length} ${ten.toLowerCase()}`, soIt(ds.length, ten.toLowerCase())) : `${ten} ${S.cho + 1}/${ds.length}`}</b><button type="button" data-di="1" aria-label="${L(ten + ' sau', 'Next ' + ten.toLowerCase())}">›</button>` + tr.map(i => { const o = ds.filter(p => p.trang === i); return `<button type="button" data-trmb="${i}" aria-pressed="${i === mb.trang}">${o.some(p => !p.mc.length) ? cham('mau_thuan') : ''}${e(S.x.D(S.x.trang.get(i)?.ten) || L('Trang ', 'Page ') + i)}: ${o.length}</button>`; }).join('');
   }
   function theTrang() {       // hộp chọn trang trên tiêu đề cửa sổ
-    for (const [w, k] of Object.entries(cua)) { const ds = trangCua(w); $('trang-' + w).innerHTML = ds.map(i => `<option value="${i}"${i === k.trang ? ' selected' : ''}>Trang ${i}${S.x ? ': ' + e(S.x.trang.get(i)?.ten || '') : ''}${w === 'mb' && soCho(i) ? ` (${soCho(i)} chỗ)` : ''}</option>`).join(''); $('trang-' + w).hidden = ds.length < 2 || !!(S.x && S.chon);
+    for (const [w, k] of Object.entries(cua)) { const ds = trangCua(w); $('trang-' + w).innerHTML = ds.map(i => `<option value="${i}"${i === k.trang ? ' selected' : ''}>${L('Trang', 'Page')} ${i}${S.x ? ': ' + e(S.x.D(S.x.trang.get(i)?.ten) || '') : ''}${w === 'mb' && soCho(i) ? ` (${L(soCho(i) + ' chỗ', soIt(soCho(i), 'place'))})` : ''}</option>`).join(''); $('trang-' + w).hidden = ds.length < 2 || !!(S.x && S.chon);
       const cua_ = S.x && S.chon ? (w === 'kq' ? trangLienQuan(S.x, S.chon, S.cho, w) : trangLat(w)) : [], d = $('dem-' + w), i = cua_.indexOf(k.toi); d.hidden = !cua_.length || i < 0; if (d.hidden) continue;
-      let chu = `Trang ${i + 1}/${cua_.length}`, lui = i > 0, toi = i < cua_.length - 1;
-      if (w === 'kq') { const dt = [...new Set([...S.x.k.ket_qua].sort((a, b) => a.trang - b.trang).map(q => q.doi_tuong))]; chu = `${dt.indexOf(tach(S.chon)[1]) + 1}/${dt.length}${cua_.length > 1 ? ', trang ' + (i + 1) + '/' + cua_.length : ''}`; lui = ds.indexOf(k.toi) > 0; toi = ds.indexOf(k.toi) < ds.length - 1; }       // ô Kết quả: kết luận thứ mấy trên tổng số
-      const t = w === 'kq' ? 'Kết luận' : 'Trang'; d.innerHTML = lui || toi ? `<button type="button" data-lat="${w}:-1" aria-label="${t} trước"${lui ? '' : ' disabled'}>‹</button><b>${chu}</b><button type="button" data-lat="${w}:1" aria-label="${t} sau"${toi ? '' : ' disabled'}>›</button>` : `<b>${chu}</b>`; }
+      let chu = `${L('Trang', 'Page')} ${i + 1}/${cua_.length}`, lui = i > 0, toi = i < cua_.length - 1;
+      if (w === 'kq') { const dt = [...new Set([...S.x.k.ket_qua].sort((a, b) => a.trang - b.trang).map(q => q.doi_tuong))]; chu = `${dt.indexOf(tach(S.chon)[1]) + 1}/${dt.length}${cua_.length > 1 ? L(', trang ', ', page ') + (i + 1) + '/' + cua_.length : ''}`; lui = ds.indexOf(k.toi) > 0; toi = ds.indexOf(k.toi) < ds.length - 1; }       // ô Kết quả: kết luận thứ mấy trên tổng số
+      const t = w === 'kq' ? L('Kết luận', 'conclusion') : L('Trang', 'page'), truoc = L(t + ' trước', 'Previous ' + t), sau = L(t + ' sau', 'Next ' + t); d.innerHTML = lui || toi ? `<button type="button" data-lat="${w}:-1" aria-label="${truoc}"${lui ? '' : ' disabled'}>‹</button><b>${chu}</b><button type="button" data-lat="${w}:1" aria-label="${sau}"${toi ? '' : ' disabled'}>›</button>` : `<b>${chu}</b>`; }
   }
   // c: đối tượng; muc: mục dẫn chứng đang mở; dc: dẫn chứng đang chỉ trên bản vẽ. Không truyền muc thì tự mở chỗ yếu nhất.
-  const veDanhMuc = () => { $('nd').innerHTML = danhMucHtml(S.x, S.kq, S.chon, S.muc, S.cho, S.thu); };
+  const veDanhMuc = () => { $('nd').innerHTML = !S.x ? (S.doc ? `<h2>${L('Không có kho', 'No store')}</h2><p>${L('Tệp này không có đối tượng hay dẫn chứng để hiện.', 'This file has no objects or evidence to show.')}</p>` : '') : danhMucHtml(S.x, S.kq, S.chon, S.muc, S.cho, S.thu); };
+  const tenPhu = d => { for (const w of ['mc', 'mb', 'sh']) $('ten-' + w).textContent = d.ten[w] === L('Vị trí', 'Position') ? '' : d.ten[w]; };
   async function chon(c, muc, dc, cho = -1, trangMb = 0, trangKq = 0) {
     if (cho >= 0) { muc ??= ''; dc ??= ''; }
     const { x, kq } = S; if (!x) return; const goc = c.split('#')[0], doi = goc !== S.chon.split('#')[0];
     S.muc = String(muc ?? mucDau(x, kq, goc)); dc ??= muc ? dcDau(x, kq, goc, S.muc) : ''; S.chon = goc + (dc ? '#' + dc : ''); S.cho = cho; const c1 = S.chon, d = dichDen(x, kq, c1, cho, trangMb);
     if (doi) S.thu.gon = false; if (doi && goc) S.thu.nhom.delete(tach(goc)[0] === 'y' ? 'y-' + x.dt.get(tach(goc)[1]).nhom : tach(goc)[0]); veDanhMuc(); if (doi) $('nd').querySelector?.('.dt.chon')?.scrollIntoView({ block: 'nearest' });
-    for (const w of ['mc', 'mb', 'sh']) { $('ten-' + w).textContent = d.ten[w].replace(/^Vị trí$/, ''); $('ten-' + w).classList.toggle('chu-do', d.xau[w]); if (w !== 'sh') $('vang-' + w).hidden = d.vang !== w; }
+    tenPhu(d); for (const w of ['mc', 'mb', 'sh']) { $('ten-' + w).classList.toggle('chu-do', d.xau[w]); if (w !== 'sh') $('vang-' + w).hidden = d.vang !== w; }
     if (dc) { const co = lienQuan(x, c1).o.map(o => cuaCua(x, o.trang)).filter(w => w && w !== 'kq'); if (co.length && S.lon && !co.includes(S.lon)) { S.lon = ''; veCo(); } }       // chỗ vừa bấm đang nhỏ hay đang bị che thì cho hiện ra
     if (d.kq) { const ds = trangLienQuan(x, c1, cho, 'kq'), ct = dc ? x.chiTieu(tach(goc)[1]).filter(q => (q.chi_vao || q.dua_tren).some(v => dc.split(',').some(u => u.split('.')[0] === v.split('.')[0]))).map(q => q.trang) : []; if (ct.length && !(ct.includes(kq_.toi) && !doi)) d.kq = { trang: ct.includes(d.kq.trang) ? d.kq.trang : ct[0] }; else if (!doi && ds.includes(kq_.toi)) d.kq = { trang: kq_.toi }; }       // bản kết quả nhiều trang: ở nguyên trang đang xem, hoặc tới trang có con số vừa chọn
     if (trangKq && d.kq) d.kq = { trang: trangKq };
@@ -568,26 +599,27 @@ export async function khoiDong(cauHinh = {}) {
   // Bấm một con số trên bản vẽ kết quả: mọi chỗ chứng minh nó sáng lên cùng lúc.
   function chonCt(ma) { const q = S.x.k.chi_tieu.find(q => q.id === ma), loai = S.x.dt.get(q.doi_tuong).loai, muc = S.x.k.noi.find(n => n.doi_tuong === q.doi_tuong && q.dua_tren.includes(n.dan_chung))?.muc; return chon(`${loai}:${q.doi_tuong}`, muc ?? { cao: 4, gap: 4, khe: 4, st: 6 }[ma.split('-').pop()] ?? '', (q.chi_vao || q.dua_tren).filter(d => S.x.nguon(d).length).join(',')); }
   async function mo_(bytes, ten) {
-    bao('Đang mở ' + ten + '…'); let doc; try { doc = await moTep(bytes); } catch (l) { return bao(`Không mở được ${ten}. Tệp có thể hỏng hoặc có mật khẩu.`, 'xau'); }
-    let kho = null, loiKho = ''; try { kho = await docKho(doc); if (kho) { const x = lapChiMuc(kho); S.x = x; S.kq = kiemKho(x); danhMucHtml(x, S.kq, '', ''); } } catch (l) { kho = null; loiKho = l.message; }
+    bao(`Đang mở ${ten}…`, `Opening ${ten}…`); let doc; try { doc = await moTep(bytes); } catch (l) { return bao(`Không mở được ${ten}. Tệp có thể hỏng hoặc có mật khẩu.`, `Could not open ${ten}. The file may be damaged or password-protected.`, 'xau'); }
+    let kho = null, loiKho = null; try { kho = await docKho(doc); if (kho) { const x = lapChiMuc(kho); S.x = x; S.kq = kiemKho(x); danhMucHtml(x, S.kq, '', ''); } } catch (l) { kho = null; loiKho = l; }
     if (!kho) { S.x = null; S.kq = null; } S.doc?.loadingTask.destroy?.(); S.doc = doc; S.ten = ten; S.chon = ''; S.muc = ''; S.cho = -1; $('vi-mb').hidden = $('vi-mc').hidden = $('vi-sh').hidden = true; cacKhung.forEach(k => k.datTep(doc)); $('ten-tep').textContent = ten; document.body.classList.toggle('khong-kho', !kho); hienBoCuc();
-    $('sach').hidden = !kho; $('khop').hidden = !kho; $('nguon-ct').hidden = !kho; $('nguon-ct').textContent = kho ? chuNguon(kho) : ''; $('nguon-ct').classList.toggle('chu-do', !!kho && /chưa ghi nguồn/.test(chuNguon(kho)));
-    if (!kho) { bao(loiKho ? `Kho trong tệp này không đọc được (${loiKho}). Đang xem như PDF thường.` : 'Tệp này không có kho, nên đang xem như PDF thường.', 'vang'); $('vang-mb').hidden = $('vang-mc').hidden = true; $('nd').innerHTML = '<h2>Không có kho</h2><p>Tệp này không có đối tượng hay dẫn chứng để hiện.</p>'; await Promise.all([mb.den(1), mc.den(Math.min(2, doc.numPages))]); theTrang(); return; }
+    $('sach').hidden = !kho; $('khop').hidden = !kho; $('nguon-ct').hidden = !kho; $('nguon-ct').textContent = kho ? chuNguon(kho) : ''; $('nguon-ct').classList.toggle('chu-do', !!kho && !coNguon(kho)); S.khop = null;
+    if (!kho) { bao(() => loiKho ? L(`Kho trong tệp này không đọc được (${chuL(loiKho)}). Đang xem như PDF thường.`, `The store in this file could not be read (${chuL(loiKho)}). Showing it as a plain PDF.`) : L('Tệp này không có kho, nên đang xem như PDF thường.', 'This file has no store, so it is shown as a plain PDF.'), '', 'vang'); $('vang-mb').hidden = $('vang-mc').hidden = true; veDanhMuc(); await Promise.all([mb.den(1), mc.den(Math.min(2, doc.numPages))]); theTrang(); return; }
     bao(''); await chon('');
     const so = await soVoiTrang(kho, doc), gay = lienKetGay(S.x), xau = so.lech.length || so.thua || gay.length; if (S.doc !== doc) return;
-    $('khop').textContent = xau ? 'Kho không khớp' : `Kho khớp ${so.tong}/${so.tong} trang`; $('khop').className = 'tag ' + (xau ? 'mt' : 'ok');
-    if (xau) bao(['Kho không còn khớp với bản vẽ, đừng tin các liên kết cho tới khi kiểm lại.', ...so.lech.map(l => l.moi ? `Trang ${l.so} (${l.ten}) nay nằm ở trang ${l.moi}.` : l.mat ? `Trang ${l.so} (${l.ten}) đã mất.` : `Trang ${l.so} (${l.ten}) đã đổi nội dung.`), so.thua ? `Có thêm ${so.thua} trang kho không biết.` : '', gay.length ? `Liên kết gãy: ${gay.join(', ')}.` : ''].filter(Boolean).join(' '), 'xau');
+    S.khop = { xau, tong: so.tong }; chuKhop(); $('khop').className = 'tag ' + (xau ? 'mt' : 'ok');
+    if (xau) bao(() => [L('Kho không còn khớp với bản vẽ, đừng tin các liên kết cho tới khi kiểm lại.', 'The store no longer matches the drawing. Do not trust the links until they are checked again.'), ...so.lech.map(l => { const t = `${L('Trang', 'Page')} ${l.so} (${S.x?.D(l.ten) ?? l.ten})`; return l.moi ? L(`${t} nay nằm ở trang ${l.moi}.`, `${t} is now page ${l.moi}.`) : l.mat ? L(`${t} đã mất.`, `${t} is gone.`) : L(`${t} đã đổi nội dung.`, `${t} has changed.`); }), so.thua ? L(`Có thêm ${so.thua} trang kho không biết.`, `The store does not know ${soIt(so.thua, 'extra page')}.`) : '', gay.length ? L(`Liên kết gãy: ${gay.join(', ')}.`, `Broken links: ${gay.join(', ')}.`) : ''].filter(Boolean).join(' '), '', 'xau');
   }
+  const chuKhop = () => { const q = S.khop; $('khop').textContent = !q ? '' : q.xau ? L('Kho không khớp', 'Store does not match') : L(`Kho khớp ${q.tong}/${q.tong} trang`, `Store matches ${q.tong}/${q.tong} pages`); };
   const MAU_SO = [1, 2, 3];
-  const moFile = async f => { if (!f) return; $('mo-web').hidden = true; if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') return bao('Hãy chọn một tệp PDF.', 'xau'); for (const i of MAU_SO) $('mau-' + i).setAttribute('aria-pressed', false); await mo_(new Uint8Array(await f.arrayBuffer()), f.name); };
-  const moMau = async so => { const t = `nghiapdf-mau-${so}.pdf`; $('mo-web').hidden = true; for (const i of MAU_SO) $('mau-' + i).setAttribute('aria-pressed', i === so); try { await mo_(new Uint8Array(await cauHinh.mau(t)), t); } catch (l) { bao('Không nạp được bản mẫu. Bấm "Mở tệp PDF" và chọn tệp mẫu đã tải về.', 'xau'); } };
+  const moFile = async f => { if (!f) return; $('mo-web').hidden = true; if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') return bao('Hãy chọn một tệp PDF.', 'Please choose a PDF file.', 'xau'); for (const i of MAU_SO) $('mau-' + i).setAttribute('aria-pressed', false); await mo_(new Uint8Array(await f.arrayBuffer()), f.name); };
+  const moMau = async so => { const t = `nghiapdf-mau-${so}.pdf`; $('mo-web').hidden = true; for (const i of MAU_SO) $('mau-' + i).setAttribute('aria-pressed', i === so); try { await mo_(new Uint8Array(await cauHinh.mau(t)), t); } catch (l) { bao('Không nạp được bản mẫu. Bấm "Mở tệp PDF" và chọn tệp mẫu đã tải về.', 'The sample could not be loaded. Press "Open a PDF" and choose a sample you have downloaded.', 'xau'); } };
   // Mở tệp ghi trong địa chỉ trang (?tep=...).
   let web = null;
-  async function moWeb() { const d = web; $('mo-web').hidden = true; for (const i of MAU_SO) $('mau-' + i).setAttribute('aria-pressed', false); bao(`Đang tải ${d.ten} từ ${d.noi}…`); let b; try { b = await taiTep(d); } catch (l) { return bao(`Không tải được ${d.ten} từ ${d.noi} (${l.message}). Nơi để tệp phải cho phép trang web khác đọc. Bạn vẫn có thể tải tệp về máy rồi thả vào đây.`, 'xau'); } await mo_(b, d.ten); }
+  async function moWeb() { const d = web; $('mo-web').hidden = true; for (const i of MAU_SO) $('mau-' + i).setAttribute('aria-pressed', false); bao(`Đang tải ${d.ten} từ ${d.noi}…`, `Downloading ${d.ten} from ${d.noi}…`); let b; try { b = await taiTep(d); } catch (l) { return bao(() => L(`Không tải được ${d.ten} từ ${d.noi} (${chuL(l)}). Nơi để tệp phải cho phép trang web khác đọc. Bạn vẫn có thể tải tệp về máy rồi thả vào đây.`, `Could not download ${d.ten} from ${d.noi} (${chuL(l)}). The host must allow other sites to read the file. You can still download it yourself and drop it here.`), '', 'xau'); } await mo_(b, d.ten); }
   const luuDuoc = async (t, b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b], { type: 'application/pdf' })); a.download = t; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
   async function xuatSach() {
-    bao('Đang tạo bản sạch…'); try { const b = await banSach(lib, S.doc, moTep), t = S.ten.replace(/\.pdf$/i, '') + '-sach.pdf'; await luuDuoc(t, b); bao(`Đã tạo ${t}: còn đủ trang và link, không còn kho.`, 'tot'); }
-    catch (l) { bao(/declin|cancel|denied/i.test(l.code + ' ' + l.message) ? 'Bạn chưa lưu bản sạch.' : 'Chưa tạo được bản sạch: ' + l.message, 'xau'); }
+    bao('Đang tạo bản sạch…', 'Making a clean copy…'); try { const b = await banSach(lib, S.doc, moTep), t = S.ten.replace(/\.pdf$/i, '') + L('-sach.pdf', '-clean.pdf'); await luuDuoc(t, b); bao(`Đã tạo ${t}: còn đủ trang và link, không còn kho.`, `Created ${t}: all pages and links kept, store removed.`, 'tot'); }
+    catch (l) { bao(() => /declin|cancel|denied/i.test(l.code + ' ' + l.message) ? L('Bạn chưa lưu bản sạch.', 'The clean copy was not saved.') : L('Chưa tạo được bản sạch: ', 'Could not make the clean copy: ') + chuL(l), '', 'xau'); }
   }
   for (const w of ['mc', 'sh', 'mb']) $('vi-' + w).addEventListener('wheel', q => { const h = $('vi-' + w); if (h.scrollWidth > h.clientWidth && Math.abs(q.deltaY) > Math.abs(q.deltaX)) { q.preventDefault(); h.scrollLeft += q.deltaMode ? q.deltaY * 30 : q.deltaY; } }, { passive: false });
   for (const [w, k] of Object.entries(cua)) $('trang-' + w).addEventListener('change', async q => { if (w === 'kq' && S.x) { const g = S.x.k.ket_qua?.find(g => g.trang === +q.target.value); if (g) return chon(`${S.x.dt.get(g.doi_tuong).loai}:${g.doi_tuong}`); } k.den(+q.target.value).then(() => S.x && veVi()); if (w !== 'sh') $('vang-' + w).hidden = true; });
@@ -596,7 +628,8 @@ export async function khoiDong(cauHinh = {}) {
     const n = q.target.closest?.('button'); if (!n) return; const d = n.dataset, goc = S.chon.split('#')[0];
     if (d.chon !== undefined) { if (d.chon === goc && n.classList.contains('dt') && !goc.startsWith('mc:')) { S.thu.gon = !S.thu.gon; if (S.thu.gon) chon(goc, '', '', S.cho); else veDanhMuc(); } else chon(d.chon === goc && n.classList.contains('dt') ? '' : d.chon); }
     else if (d.nhom) { const g = S.thu.nhom; g.has(d.nhom) ? g.delete(d.nhom) : g.add(d.nhom); veDanhMuc(); }
-    else if (n.id === 'thu') { const v = $('nhom-kq').dataset, dong = v.thu !== '1'; v.thu = dong ? '1' : '0'; n.textContent = dong ? 'Mở' : 'Thu lại'; n.setAttribute('aria-expanded', !dong); }
+    else if (n.id === 'thu') { const v = $('nhom-kq').dataset, dong = v.thu !== '1'; v.thu = dong ? '1' : '0'; chuThu(); n.setAttribute('aria-expanded', !dong); }
+    else if (d.nn) doiNgonNgu(d.nn);
     else if (d.muc) chon(goc, d.muc === S.muc ? '' : d.muc);
     else if (d.dc) chon(goc, S.muc, d.dc);
     else if (d.loc !== undefined) chon(goc, S.muc, '', d.loc && S.cho !== 'mc:' + d.loc ? 'mc:' + d.loc : -1);
@@ -626,16 +659,32 @@ export async function khoiDong(cauHinh = {}) {
   function khungMoi(t) { const cu = kq_.cv, moi = t.createElement('canvas'); moi.id = 'cv-kq'; cu.replaceWith(moi); the.set('cv-kq', moi); kq_.doiCv(moi); return moi; }
   function datVao() {
     const { cs } = ngoai, t = cs.document; if (!t.body) return; ngoai.td?.disconnect();
-    if (!daGan.has(t)) { daGan.add(t); const st = t.createElement('style'); st.textContent = document.querySelector('style').textContent; t.head.append(st); const m = document.documentElement.dataset.theme; if (m) t.documentElement.dataset.theme = m; t.documentElement.lang = 'vi'; t.body.className = 'roi'; ganSuKien(t); }
-    t.body.append($('nhom-kq')); khungMoi(t); t.title = 'Kết quả · ' + S.ten; ngoai.td = new cs.ResizeObserver(() => kq_.doCo()); ngoai.td.observe(kq_.cv); kq_.doCo();
+    if (!daGan.has(t)) { daGan.add(t); const st = t.createElement('style'); st.textContent = document.querySelector('style').textContent; t.head.append(st); const m = document.documentElement.dataset.theme; if (m) t.documentElement.dataset.theme = m; t.body.className = 'roi'; ganSuKien(t); }
+    t.body.append($('nhom-kq')); khungMoi(t); chuTinh(t); ngoai.td = new cs.ResizeObserver(() => kq_.doCo()); ngoai.td.observe(kq_.cv); kq_.doCo();
   }
   function tachRa() {
     const m = globalThis.screen || {}, W = m.availWidth || 1440, H = m.availHeight || 860; let cs = null;
     try { cs = window.open('', 'nghiapdf-ket-qua', `popup,width=${Math.round(W * .5)},height=${H - 60},left=${m.availLeft || 0},top=${m.availTop || 0}`); if (cs) void cs.document.body; } catch { cs = null; }
-    if (!cs) return bao('Trình duyệt chặn cửa sổ rời ở trang này. Hãy cho phép cửa sổ bật lên, hoặc tải tệp NghiaPDF-doc-hieu-ban-mau.html (thư mục tai-ve) về máy và mở bằng Chrome hay Safari.', 'vang');
+    if (!cs) return bao('Trình duyệt chặn cửa sổ rời ở trang này. Hãy cho phép cửa sổ bật lên, hoặc tải tệp NghiaPDF-doc-hieu-ban-mau.html (thư mục tai-ve) về máy và mở bằng Chrome hay Safari.', 'The browser blocked the separate window. Allow pop-ups for this page, or download NghiaPDF-doc-hieu-ban-mau.html (folder tai-ve) and open it in Chrome or Safari.', 'vang');
     if ($('bao').className === 'vang') bao(''); ngoai = { cs }; giu = setInterval(soat, 300); datVao(); hienTach(); cs.focus?.();
   }
-  function hienTach() { $('tach-kq').textContent = ngoai ? 'Đưa về' : 'Tách ra'; $('thu-het').hidden = $('goi').hidden = !ngoai; $('chinh').dataset.tach = ngoai ? '1' : '0'; S.lon = ''; S.lonRoi = false; veCo(); }
+  const chuTach = () => { $('tach-kq').textContent = ngoai ? L('Đưa về', 'Bring back') : L('Tách ra', 'Detach'); }, chuThu = () => { $('thu').textContent = $('nhom-kq').dataset.thu === '1' ? L('Mở', 'Open') : L('Thu lại', 'Collapse'); };
+  const chuWeb = () => { if (web && !web.loi) $('mo-web').textContent = L('Mở tệp từ ', 'Open the file from ') + web.noi; };
+  // Chữ viết sẵn trong index.html: bản tiếng Anh nằm ở data-en (chữ) và data-en-nhan (tên cho trình đọc màn hình).
+  function chuTinh(t) {
+    for (const n of t.querySelectorAll('[data-en],[data-en-nhan]')) {
+      const d = n.dataset; if (d.en !== undefined) { d.vi ??= n.textContent; n.textContent = L(d.vi, d.en); }
+      if (d.enNhan !== undefined) { d.viNhan ??= n.getAttribute('aria-label'); n.setAttribute('aria-label', L(d.viNhan, d.enNhan)); }
+    }
+    t.documentElement.lang = NN; t.title = t === document ? L('NghiaPDF đọc hiểu, bản mẫu', 'NghiaPDF reader, prototype') : L('Kết quả · ', 'Result · ') + S.ten;
+    if (t === document) for (const n of NGON_NGU) $('nn-' + n).setAttribute('aria-pressed', n === NN);
+  }
+  // Đổi ngôn ngữ ngay tại chỗ: giữ nguyên tệp, lựa chọn, trang và độ phóng to đang xem.
+  function doiNgonNgu(n) {
+    if (n === NN || !NGON_NGU.includes(n)) return; datNgonNgu(n); luu.ghi(n); chuTinh(document); if (ngoai) chuTinh(ngoai.cs.document); $('bao').textContent = loiNhan(); chuTach(); chuThu(); chuWeb(); veCo(); tenO(); chuKhop();
+    const { x } = S; if (x) { S.kq = kiemKho(x); $('nguon-ct').textContent = chuNguon(x.k); } if (S.doc) veDanhMuc(); if (x) { tenPhu(dichDen(x, S.kq, S.chon, S.cho)); veVi(); } theTrang(); cacKhung.forEach(k => k.vlai());
+  }
+  function hienTach() { chuTach(); $('thu-het').hidden = $('goi').hidden = !ngoai; $('chinh').dataset.tach = ngoai ? '1' : '0'; S.lon = ''; S.lonRoi = false; veCo(); }
   function duaVe() {
     const n = ngoai; if (!n) return; ngoai = null; clearInterval(giu); n.td?.disconnect(); $('chinh').prepend($('nhom-kq')); theoDoi.observe(khungMoi(document)); if (!n.cs.closed) n.cs.close(); hienTach(); kq_.doCo();
   }
@@ -643,8 +692,8 @@ export async function khoiDong(cauHinh = {}) {
   function soat() { if (!ngoai) return; if (ngoai.cs.closed) return duaVe(); try { if ($('nhom-kq').ownerDocument !== ngoai.cs.document) datVao(); } catch { duaVe(); } }
   globalThis.addEventListener?.('pagehide', () => ngoai?.cs.close());
   const theoDoi = new ResizeObserver(() => cacKhung.forEach(k => k.doCo())); cacKhung.forEach(k => { theoDoi.observe(k.cv); k.doCo(); });
-  web = tepTuDiaChi(cauHinh.diaChi || globalThis.location?.href || 'about:blank');
-  if (!web) await moMau(1); else if (web.loi) { await moMau(1); bao(web.loi, 'xau'); } else if (web.cung) await moWeb();
-  else { $('mo-web').textContent = 'Mở tệp từ ' + web.noi; $('mo-web').hidden = false; bao(`Đường link này muốn mở tệp ${web.ten} để ở ${web.noi}. Chỉ bấm mở nếu bạn tin nơi đó.`, 'vang'); }
-  return { S, chon, chonCt, moLon, get ngoai() { return ngoai; }, soat, mo_, xuatSach, mb, mc, sh, kq: kq_, lib, moTep };
+  web = tepTuDiaChi(diaChi);
+  if (!web) await moMau(1); else if (web.loi) { await moMau(1); { const l = web.loi; bao(() => chuL(l), '', 'xau'); }; } else if (web.cung) await moWeb();
+  else { chuWeb(); $('mo-web').hidden = false; bao(`Đường link này muốn mở tệp ${web.ten} để ở ${web.noi}. Chỉ bấm mở nếu bạn tin nơi đó.`, `This link wants to open ${web.ten}, stored at ${web.noi}. Only open it if you trust that site.`, 'vang'); }
+  return { S, chon, chonCt, doiNgonNgu, moLon, get ngoai() { return ngoai; }, soat, mo_, xuatSach, mb, mc, sh, kq: kq_, lib, moTep };
 }

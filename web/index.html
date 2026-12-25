@@ -48,6 +48,7 @@ button:hover,select:hover{border-color:var(--chu)}:is(button,select,summary):foc
 [data-thu="1"] #nd{display:none}
 .nhom-cach{display:flex}.nhom-cach button{border-radius:0;border-inline-start:0}.nhom-cach button:first-child{border-radius:5px 0 0 5px;border-inline-start:1px solid var(--ke)}.nhom-cach button:last-child{border-radius:0 5px 5px 0;border-inline-start:0}.nhom-cach [aria-pressed=true]{background:var(--chu);color:var(--mat);border-color:var(--chu)}
 body.keo::after{content:"Thả tệp PDF vào đây";position:fixed;inset:12px;display:grid;place-items:center;font-size:28px;font-weight:700;background:light-dark(#ffffffe6,#15191de6);border:4px dashed #1f66d1;border-radius:10px;z-index:9;pointer-events:none}
+html:lang(en) body.keo::after{content:"Drop the PDF here"}
 .phong{opacity:0;transition:opacity .15s}.cua:hover .phong,.phong:focus-within{opacity:1}@media(hover:none){.phong{opacity:1}}
 /* phóng to: ô chiếm trọn cửa sổ, mọi thứ khác ẩn đi */
 .cua.day{position:fixed!important;inset:0;z-index:8;border:0;border-radius:0}.cua.day .hinh{flex:1;height:auto!important;min-height:0}.cua.day .lon[data-to]{background:#1f66d1;border-color:#1f66d1;color:#fff}
@@ -69,39 +70,40 @@ body.roi [data-thu="1"] #danh-muc{width:64px;padding:8px 4px}body.roi [data-thu=
 </head>
 <body>
 <div class="dau">
-  <h1>NghiaPDF đọc hiểu</h1><span id="ten-tep"></span>
-  <span class="nhom-cach"><button type="button" id="mau-1" data-mau="1">Bản vẽ mẫu 1</button><button type="button" id="mau-2" data-mau="2">Bản vẽ mẫu 2</button><button type="button" id="mau-3" data-mau="3">Bản vẽ mẫu 3</button></span>
-  <button type="button" id="goi" hidden>Hiện cửa sổ Kết quả</button><button type="button" id="thu-het" hidden>Đưa Kết quả về</button>
-  <button type="button" id="mo-web" hidden>Mở tệp từ web</button>
-  <button type="button" id="mo">Mở tệp PDF</button>
-  <details id="khac"><summary>Khác</summary><div><span id="khop" class="tag" hidden></span><span id="nguon-ct" class="nhe" hidden></span><button type="button" id="sach" hidden>Xuất bản sạch</button></div></details>
+  <h1 data-en="NghiaPDF reader">NghiaPDF đọc hiểu</h1><span id="ten-tep"></span>
+  <span class="nhom-cach"><button type="button" id="mau-1" data-mau="1" data-en="Sample 1">Bản vẽ mẫu 1</button><button type="button" id="mau-2" data-mau="2" data-en="Sample 2">Bản vẽ mẫu 2</button><button type="button" id="mau-3" data-mau="3" data-en="Sample 3">Bản vẽ mẫu 3</button></span>
+  <button type="button" id="goi" data-en="Show Result window" hidden>Hiện cửa sổ Kết quả</button><button type="button" id="thu-het" data-en="Bring Result back" hidden>Đưa Kết quả về</button>
+  <button type="button" id="mo-web" hidden></button>
+  <button type="button" id="mo" data-en="Open a PDF">Mở tệp PDF</button>
+  <span class="nhom-cach" role="group" aria-label="Ngôn ngữ / Language"><button type="button" id="nn-vi" data-nn="vi" lang="vi" title="Tiếng Việt" aria-pressed="true">VI</button><button type="button" id="nn-en" data-nn="en" lang="en" title="English" aria-pressed="false">EN</button></span>
+  <details id="khac"><summary data-en="More">Khác</summary><div><span id="khop" class="tag" hidden></span><span id="nguon-ct" class="nhe" hidden></span><button type="button" id="sach" data-en="Export a clean copy" hidden>Xuất bản sạch</button></div></details>
   <input type="file" id="tep" accept="application/pdf,.pdf" hidden>
 </div>
-<div id="bao" role="status">Đang tải trang…</div>
+<div id="bao" role="status">Đang tải trang… / Loading…</div>
 <main id="chinh" data-tach="0">
  <div id="nhom-kq">
-  <nav id="danh-muc" aria-label="Danh mục"><div class="dm-dau"><h2>Danh mục</h2><button type="button" id="thu" aria-expanded="true" aria-controls="nd">Thu lại</button></div><div id="nd"></div></nav>
-  <section class="cua" id="w-kq" aria-label="Cửa sổ Kết quả">
-    <div class="tieu"><h2 id="tieu-kq">Kết quả</h2><span class="ten" id="ten-kq"></span><select id="trang-kq" aria-label="Chọn trang ở cửa sổ Kết quả" hidden></select><span class="dem" id="dem-kq" hidden></span><button type="button" class="lon" id="lon-kq" data-to="kq">Phóng to</button><button type="button" class="lon" id="tach-kq">Tách ra</button></div>
-    <div class="hinh"><canvas id="cv-kq"></canvas><div class="phong"><button type="button" data-phong="kq:0.7" aria-label="Xem xa hơn">−</button><button type="button" data-phong="kq:1.4" aria-label="Xem gần hơn">+</button><button type="button" data-phong="kq:0">Cả trang</button></div><div class="trong" id="vang-kq" hidden>Chọn một tấm để xem bản vẽ kết quả</div></div>
+  <nav id="danh-muc" aria-label="Danh mục" data-en-nhan="List"><div class="dm-dau"><h2 data-en="List">Danh mục</h2><button type="button" id="thu" aria-expanded="true" aria-controls="nd" data-en-dau="Collapse">Thu lại</button></div><div id="nd"></div></nav>
+  <section class="cua" id="w-kq" aria-label="Cửa sổ Kết quả" data-en-nhan="Result window">
+    <div class="tieu"><h2 id="tieu-kq" data-en-dau="Result">Kết quả</h2><span class="ten" id="ten-kq"></span><select id="trang-kq" aria-label="Chọn trang ở cửa sổ Kết quả" data-en-nhan="Choose a page in the Result window" hidden></select><span class="dem" id="dem-kq" hidden></span><button type="button" class="lon" id="lon-kq" data-to="kq" data-en-dau="Enlarge">Phóng to</button><button type="button" class="lon" id="tach-kq" data-en-dau="Detach">Tách ra</button></div>
+    <div class="hinh"><canvas id="cv-kq"></canvas><div class="phong"><button type="button" data-phong="kq:0.7" aria-label="Xem xa hơn" data-en-nhan="Zoom out">−</button><button type="button" data-phong="kq:1.4" aria-label="Xem gần hơn" data-en-nhan="Zoom in">+</button><button type="button" data-phong="kq:0" data-en="Whole page">Cả trang</button></div><div class="trong" id="vang-kq" data-en="Pick a panel to see its result sheet" hidden>Chọn một tấm để xem bản vẽ kết quả</div></div>
   </section>
  </div>
  <div id="nhom-xem">
-  <section class="cua" id="w-mb" aria-label="Cửa sổ Bằng">
-    <div class="tieu"><h2 id="tieu-mb">Bằng</h2><span class="ten" id="ten-mb"></span><select id="trang-mb" aria-label="Chọn trang ở cửa sổ Bằng" hidden></select><span class="dem" id="dem-mb" hidden></span><button type="button" class="lon" id="lon-mb" data-to="mb">Phóng to</button></div>
+  <section class="cua" id="w-mb" aria-label="Cửa sổ Bằng" data-en-nhan="Plan window">
+    <div class="tieu"><h2 id="tieu-mb" data-en-dau="Plan">Bằng</h2><span class="ten" id="ten-mb"></span><select id="trang-mb" aria-label="Chọn trang ở cửa sổ Bằng" data-en-nhan="Choose a page in the Plan window" hidden></select><span class="dem" id="dem-mb" hidden></span><button type="button" class="lon" id="lon-mb" data-to="mb" data-en-dau="Enlarge">Phóng to</button></div>
     <div class="vi" id="vi-mb" hidden></div>
-    <div class="hinh"><canvas id="cv-mb"></canvas><div class="phong"><button type="button" data-phong="mb:0.7" aria-label="Xem xa hơn">−</button><button type="button" data-phong="mb:1.4" aria-label="Xem gần hơn">+</button><button type="button" data-phong="mb:0">Cả trang</button></div><div class="trong" id="vang-mb" hidden>Không gắn với vùng nào trên mặt bằng</div></div>
+    <div class="hinh"><canvas id="cv-mb"></canvas><div class="phong"><button type="button" data-phong="mb:0.7" aria-label="Xem xa hơn" data-en-nhan="Zoom out">−</button><button type="button" data-phong="mb:1.4" aria-label="Xem gần hơn" data-en-nhan="Zoom in">+</button><button type="button" data-phong="mb:0" data-en="Whole page">Cả trang</button></div><div class="trong" id="vang-mb" data-en="Not tied to any region on the plan" hidden>Không gắn với vùng nào trên mặt bằng</div></div>
     
   </section>
-  <section class="cua" id="w-mc" aria-label="Cửa sổ Cắt">
-    <div class="tieu"><h2 id="tieu-mc">Cắt</h2><span class="ten" id="ten-mc"></span><select id="trang-mc" aria-label="Chọn trang ở cửa sổ Cắt" hidden></select><span class="dem" id="dem-mc" hidden></span><button type="button" class="lon" id="lon-mc" data-to="mc">Phóng to</button></div>
+  <section class="cua" id="w-mc" aria-label="Cửa sổ Cắt" data-en-nhan="Section window">
+    <div class="tieu"><h2 id="tieu-mc" data-en-dau="Section">Cắt</h2><span class="ten" id="ten-mc"></span><select id="trang-mc" aria-label="Chọn trang ở cửa sổ Cắt" data-en-nhan="Choose a page in the Section window" hidden></select><span class="dem" id="dem-mc" hidden></span><button type="button" class="lon" id="lon-mc" data-to="mc" data-en-dau="Enlarge">Phóng to</button></div>
     <div class="vi" id="vi-mc" hidden></div>
-    <div class="hinh"><canvas id="cv-mc"></canvas><div class="phong"><button type="button" data-phong="mc:0.7" aria-label="Xem xa hơn">−</button><button type="button" data-phong="mc:1.4" aria-label="Xem gần hơn">+</button><button type="button" data-phong="mc:0">Cả trang</button></div><div class="trong" id="vang-mc" hidden>Chưa có mặt cắt nào cho chỗ này</div></div>
+    <div class="hinh"><canvas id="cv-mc"></canvas><div class="phong"><button type="button" data-phong="mc:0.7" aria-label="Xem xa hơn" data-en-nhan="Zoom out">−</button><button type="button" data-phong="mc:1.4" aria-label="Xem gần hơn" data-en-nhan="Zoom in">+</button><button type="button" data-phong="mc:0" data-en="Whole page">Cả trang</button></div><div class="trong" id="vang-mc" data-en="No section for this place yet" hidden>Chưa có mặt cắt nào cho chỗ này</div></div>
   </section>
-  <section class="cua" id="w-sh" aria-label="Cửa sổ Shosai">
-    <div class="tieu"><h2 id="tieu-sh">Shosai</h2><span class="ten" id="ten-sh"></span><select id="trang-sh" aria-label="Chọn trang ở cửa sổ Shosai" hidden></select><span class="dem" id="dem-sh" hidden></span><button type="button" class="lon" id="lon-sh" data-to="sh">Phóng to</button></div>
+  <section class="cua" id="w-sh" aria-label="Cửa sổ Shosai" data-en-nhan="Details window">
+    <div class="tieu"><h2 id="tieu-sh" data-en-dau="Shosai (details)">Shosai</h2><span class="ten" id="ten-sh"></span><select id="trang-sh" aria-label="Chọn trang ở cửa sổ Shosai" data-en-nhan="Choose a page in the Details window" hidden></select><span class="dem" id="dem-sh" hidden></span><button type="button" class="lon" id="lon-sh" data-to="sh" data-en-dau="Enlarge">Phóng to</button></div>
     <div class="vi" id="vi-sh" hidden></div>
-    <div class="hinh"><canvas id="cv-sh"></canvas><div class="phong"><button type="button" data-phong="sh:0.7" aria-label="Xem xa hơn">−</button><button type="button" data-phong="sh:1.4" aria-label="Xem gần hơn">+</button><button type="button" data-phong="sh:0">Cả trang</button></div></div>
+    <div class="hinh"><canvas id="cv-sh"></canvas><div class="phong"><button type="button" data-phong="sh:0.7" aria-label="Xem xa hơn" data-en-nhan="Zoom out">−</button><button type="button" data-phong="sh:1.4" aria-label="Xem gần hơn" data-en-nhan="Zoom in">+</button><button type="button" data-phong="sh:0" data-en="Whole page">Cả trang</button></div></div>
   </section>
  </div>
 </main>

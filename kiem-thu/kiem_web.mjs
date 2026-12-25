@@ -10,7 +10,7 @@ for (const x of ['http://noi-khac.test/a.pdf', 'javascript:alert(1)', 'data:appl
 ok(!a.tepTuDiaChi('file:///Users/x/a.html?tep=' + encodeURIComponent('https://noi-khac.test/a.pdf')).cung && a.tepTuDiaChi('file:///Users/x/a.html?tep=b.pdf').loi, 'mở từ máy: không tự đọc tệp trên máy');
 // --- tải
 let goi = [], tra; globalThis.fetch = async (u, o) => { goi.push([u, o]); if (tra instanceof Error) throw tra; return tra; }; const dap = (b, them = {}) => ({ ok: true, status: 200, headers: new Headers(them), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) });
-const cau = { pdfjs: L + 'pdf.min.mjs', worker: L + 'pdf.worker.min.mjs', mau }, m1 = await mau('nghiapdf-mau-2.pdf'), bam = async id => { await doc.phat('click', { target: { closest: s => s === 'button' ? { dataset: {}, id, classList: { contains: () => false } } : null } }); await nghi(500); };
+const cau = { ngonNgu: 'vi', pdfjs: L + 'pdf.min.mjs', worker: L + 'pdf.worker.min.mjs', mau }, m1 = await mau('nghiapdf-mau-2.pdf'), bam = async id => { await doc.phat('click', { target: { closest: s => s === 'button' ? { dataset: {}, id, classList: { contains: () => false } } : null } }); await nghi(500); };
 tra = dap(m1); let A = await a.khoiDong({ ...cau, diaChi: trang + '?tep=mau/x.pdf' }); await nghi(300);
 ok(A.S.ten === 'x.pdf' && A.S.x && $('mo-web').hidden && goi.length === 1 && goi[0][1].credentials === 'omit' && goi[0][1].redirect === 'error', 'cùng trang web: mở luôn, không gửi cookie');
 doc.L = {}; goi = []; A = await a.khoiDong({ ...cau, diaChi: trang + '?tep=' + encodeURIComponent('https://noi-khac.test/y.pdf') }); await nghi(200);

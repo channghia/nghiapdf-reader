@@ -45,6 +45,8 @@ python3 -m http.server -d web 8000
 
 Rồi mở http://localhost:8000. Bấm "Mở tệp PDF" hoặc thả tệp vào trang để mở tệp khác.
 
+Nút **VI / EN** ở góc trên đổi ngôn ngữ của trang. Muốn gửi link mở sẵn tiếng Anh thì thêm `?lang=en` vào địa chỉ.
+
 Tệp PDF được đọc ngay trên máy bạn. Trang web không gửi tệp đi đâu.
 
 ## Link mở thẳng từ tệp PDF
@@ -101,7 +103,7 @@ npm test        # khoảng một phút
 - **Phép thử chạy bằng trình duyệt giả trong Node.** Chưa có phép thử tự động trên Chrome hay Safari thật.
 - **Dấu vân chỉ bắt được chữ, cỡ trang và thứ tự trang.** Nét vẽ đổi mà chữ giữ nguyên thì không báo.
 - **Một số PDF có thể hiện thiếu:** ảnh quét nén kiểu JBIG2 hoặc JPEG 2000, và phông chữ không nhúng trong tệp, vì bộ này chưa kèm các phần đó của PDF.js.
-- Giao diện chỉ có tiếng Việt.
+- **Chữ do tệp mang theo chỉ có tiếng Anh khi tệp kèm bản dịch.** Ba tệp mẫu đã có. Tệp không kèm thì tên, dẫn chứng, kết luận hiện bằng ngôn ngữ gốc. Hình vẽ trên trang PDF không đổi.
 
 ## Nguồn gốc ý tưởng
 

@@ -24,6 +24,7 @@ Toạ độ: điểm PDF (1/72 inch), gốc dưới-trái, ô `o` = [x0, y0, x1,
 | `bo_cuc` | `cua_so[{vai, ten, trang[]}], mui_ten[{tu, den, hai_chieu?}]` | tệp quyết định có mấy cửa sổ, tên gì, trang nào, `mui_ten` là quan hệ giữa các ô, chỉ để ghi, trang web không vẽ mũi tên; `vai`: ket_qua, mat_cat, mat_bang, chi_tiet |
 | `ket_luan` | `doi_tuong, noi_dung, dua_tren[dan_chung]` | lời giải tốt nhất giải thích được tất cả dữ kiện đã nêu |
 | `hanh_dong` | `doi_tuong, loai` (ve, kiem, hoi, ap)`, noi_dung` | quyết định: áp dụng lời giải để xử lý công việc cần làm (trên trang web hiện là "Quyết định"). Tên bảng giữ nguyên để tệp cũ vẫn mở được |
+| `dich`? | `en: {câu gốc: câu tiếng Anh}` | bản dịch cho chữ ở các trường `ten`, `doc`, `ghi_chu`, `noi_dung`. Câu gốc vẫn nằm nguyên trong bảng của nó; câu nào không có trong đây thì hiện nguyên câu gốc. Khi kiểm, đối chiếu với bản vẽ, không đối chiếu với bản dịch |
 
 ## Không ghi trong kho, trang web tự tính
 - Sót (khúc không có mặt cắt), mâu thuẫn (khúc có từ hai mặt cắt), thừa (mặt cắt không có vùng).

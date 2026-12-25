@@ -33,7 +33,7 @@ Store format: [tai-lieu/DINH-DANG-KHO.en.md](tai-lieu/DINH-DANG-KHO.en.md)
 
 ## Try it
 
-**On the web:** open https://channghia.github.io/nghiapdf-reader/web/
+**On the web:** open https://channghia.github.io/nghiapdf-reader/web/?lang=en
 
 **Offline:** download [tai-ve/NghiaPDF-doc-hieu-ban-mau.html](tai-ve/NghiaPDF-doc-hieu-ban-mau.html) and open it in a browser. It contains three sample drawings and needs no install and no network.
 
@@ -43,7 +43,9 @@ Store format: [tai-lieu/DINH-DANG-KHO.en.md](tai-lieu/DINH-DANG-KHO.en.md)
 python3 -m http.server -d web 8000
 ```
 
-Then open http://localhost:8000. Use "Mở tệp PDF" (open a PDF) or drop a file on the page.
+Then open http://localhost:8000. Press "Open a PDF" or drop a file on the page.
+
+The **VI / EN** buttons at the top switch the language. `?lang=en` in the address opens the page in English.
 
 Files are read on your own machine. The page uploads nothing.
 
@@ -101,7 +103,7 @@ npm test        # about a minute
 - **Tests run in a fake browser under Node.** There are no automated tests on real Chrome or Safari yet.
 - **Fingerprints cover text, page size and page order only.** A changed line with unchanged text is not caught.
 - **Some PDFs may display incompletely:** scans compressed with JBIG2 or JPEG 2000, and fonts that are not embedded, because those parts of PDF.js are not included here.
-- The interface is in Vietnamese only.
+- **Text carried by a file is in English only if the file includes a translation.** The three samples do. Otherwise names, evidence and conclusions appear in their original language. The drawings on the PDF pages do not change.
 
 ## Where the idea came from
 

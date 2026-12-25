@@ -44,7 +44,9 @@ A `?` marks an optional field.
 | `chi_tieu` | `id, doi_tuong, ten, gia_tri, trang, o, dua_tren[dan_chung], chi_vao?, so_cho?` | each number on a result sheet, its value, and the evidence it rests on (`dua_tren`). `chi_vao` points at one exact spot: `DC-12.2` is the second `nguon` row of DC-12. `so_cho` is the quantity stated on the result sheet, compared with the number of places counted |
 | `bo_cuc` | `cua_so[{vai, ten, trang[]}], mui_ten[{tu, den, hai_chieu?}]` | the layout: which panes exist, their names and pages. `vai` is one of `ket_qua`, `mat_cat`, `mat_bang`, `chi_tiet`. `mui_ten` records how panes relate; the viewer does not draw arrows |
 | `ket_luan` | `doi_tuong, noi_dung, dua_tren[dan_chung]` | conclusion: the best explanation that accounts for all the stated facts |
-| `hanh_dong` | `doi_tuong, loai` (`ve` draw, `kiem` check, `hoi` ask, `ap` apply)`, noi_dung` | decision: applying that explanation to the work at hand. The viewer labels it "Quyết định" (decision); the table keeps its old name so that older files still open |
+| `hanh_dong` | `doi_tuong, loai` (`ve` draw, `kiem` check, `hoi` ask, `ap` apply)`, noi_dung` | decision: applying that explanation to the work at hand. The viewer labels it "Decision" ("Quyết định"); the table keeps its old name so that older files still open |
+
+| `dich`? | `en: {original text: English text}` | translations of the text in `ten`, `doc`, `ghi_chu`, `noi_dung`. The original stays in its own table; a text with no entry here is shown as it is. Evidence is still checked against the drawing, not against the translation |
 
 ### Item numbers (`muc`)
 
