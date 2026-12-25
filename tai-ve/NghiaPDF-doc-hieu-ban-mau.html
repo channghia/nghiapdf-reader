@@ -1365,7 +1365,8 @@ function danhMucHtml(x, kq, chon, muc, cho = -1, thu = {}) {
 const bo = cv => { if (cv) cv.width = cv.height = 0; };      // trả bộ nhớ ngay, Safari giữ khung cũ rất lâu
 class Khung {
   constructor(cv, ve, bam_, lat) { this.lat = lat; this.toi = 0; this.cv = cv; this.c = cv.getContext('2d'); this.ve = ve; this.bam = bam_; this.trang = 0; this.v = { x: 0, y: 0, k: 1 }; this.nen = new Map(); this.doc = null; this.w = 0; this.h = 0; this.dich = null; this.suKien(); }
-  datTep(doc) { this.doc = doc; for (const n of this.nen.values()) n.then(q => bo(q.cv), () => {}); this.nen.clear(); this.n = null; this.boNet(); this.trang = 0; this.dich = null; }
+  // Đổi tệp thì xóa hình ngay: ô nào chưa có trang mới để vẽ phải trống, không được giữ hình của tệp cũ.
+  datTep(doc) { this.doc = doc; this.nhip = null; for (const n of this.nen.values()) n.then(q => bo(q.cv), () => {}); this.nen.clear(); this.n = null; this.boNet(); this.trang = this.toi = 0; this.dich = null; this.vlai(); }
   // Đổi sang một khung vẽ mới. Trình duyệt xóa khung cũ khi nó bị chuyển từ cửa sổ này sang cửa sổ khác, nên không bao giờ chuyển khung cũ đi.
   doiCv(cv) { this.nhip = null; this.viec?.cancel(); this.viec = null; this.henXoa?.(); bo(this.net?.cv); this.net = null; this.cv = cv; this.c = cv.getContext('2d'); this.w = this.h = 0; this.suKien(); }
   get cs() { return this.cv.ownerDocument?.defaultView || globalThis; }      // cửa sổ đang chứa khung này, có thể là cửa sổ rời
@@ -1423,7 +1424,7 @@ class Khung {
 }
 
 async function khoiDong(cauHinh = {}) {
-  const the = new Map(), $ = i => the.get(i) || (the.set(i, document.getElementById(i)), the.get(i)), S = { chon: '', muc: '', cho: -1, lon: '', lonRoi: false, thu: { gon: false, nhom: new Set() }, x: null, kq: null, doc: null, ten: '' };
+  const the = new Map(), $ = i => the.get(i) || (the.set(i, document.getElementById(i)), the.get(i)), S = { chon: '', muc: '', cho: -1, lon: '', lonRoi: false, thu: { gon: false, nhom: new Set() }, x: null, kq: null, doc: null, ten: '', mau: 0 };
   let loiNhan = () => '';       // câu đang báo, viết lại được khi đổi ngôn ngữ
   const bao = (vi, en = vi, lop = '') => { loiNhan = typeof vi === 'function' ? vi : () => L(vi, en); const b = $('bao'), c = loiNhan(); b.textContent = c; b.className = lop; b.hidden = !c; };
   const luu = { doc: () => { try { return localStorage.getItem('nghiapdf-ngon-ngu'); } catch { return null; } }, ghi: n => { try { localStorage.setItem('nghiapdf-ngon-ngu', n); } catch { } } }, diaChi = cauHinh.diaChi || globalThis.location?.href || 'about:blank';
@@ -1502,24 +1503,28 @@ async function khoiDong(cauHinh = {}) {
   }
   // Bấm một con số trên bản vẽ kết quả: mọi chỗ chứng minh nó sáng lên cùng lúc.
   function chonCt(ma) { const q = S.x.k.chi_tieu.find(q => q.id === ma), loai = S.x.dt.get(q.doi_tuong).loai, muc = S.x.k.noi.find(n => n.doi_tuong === q.doi_tuong && q.dua_tren.includes(n.dan_chung))?.muc; return chon(`${loai}:${q.doi_tuong}`, muc ?? { cao: 4, gap: 4, khe: 4, st: 6 }[ma.split('-').pop()] ?? '', (q.chi_vao || q.dua_tren).filter(d => S.x.nguon(d).length).join(',')); }
-  async function mo_(bytes, ten) {
-    bao(`Đang mở ${ten}…`, `Opening ${ten}…`); let doc; try { doc = await moTep(bytes); } catch (l) { return bao(`Không mở được ${ten}. Tệp có thể hỏng hoặc có mật khẩu.`, `Could not open ${ten}. The file may be damaged or password-protected.`, 'xau'); }
-    let kho = null, loiKho = null; try { kho = await docKho(doc); if (kho) { const x = lapChiMuc(kho); S.x = x; S.kq = kiemKho(x); danhMucHtml(x, S.kq, '', ''); } } catch (l) { kho = null; loiKho = l; }
-    if (!kho) { S.x = null; S.kq = null; } S.doc?.loadingTask.destroy?.(); S.doc = doc; S.ten = ten; S.chon = ''; S.muc = ''; S.cho = -1; $('vi-mb').hidden = $('vi-mc').hidden = $('vi-sh').hidden = true; cacKhung.forEach(k => k.datTep(doc)); $('ten-tep').textContent = ten; document.body.classList.toggle('khong-kho', !kho); hienBoCuc();
-    $('sach').hidden = !kho; $('khop').hidden = !kho; $('nguon-ct').hidden = !kho; $('nguon-ct').textContent = kho ? chuNguon(kho) : ''; $('nguon-ct').classList.toggle('chu-do', !!kho && !coNguon(kho)); S.khop = null;
+  const nutMau = so => { for (const i of MAU_SO) $('mau-' + i).setAttribute('aria-pressed', i === so); };       // mở không được thì nút trở về đúng mẫu đang xem
+  // Mở liền hai tệp thì chỉ tệp bấm sau cùng được hiện, dù tệp trước tải xong muộn hơn.
+  let luotMo = 0;
+  async function mo_(bytes, ten, mau = 0, luot = ++luotMo) {
+    if (luot !== luotMo) return;
+    bao(`Đang mở ${ten}…`, `Opening ${ten}…`); let doc; try { doc = await moTep(bytes); } catch (l) { if (luot !== luotMo) return; nutMau(S.mau); return bao(`Không mở được ${ten}. Tệp có thể hỏng hoặc có mật khẩu.`, `Could not open ${ten}. The file may be damaged or password-protected.`, 'xau'); }
+    let kho = null, loiKho = null; try { kho = await docKho(doc); if (luot !== luotMo) return doc.loadingTask.destroy?.(); if (kho) { const x = lapChiMuc(kho); S.x = x; S.kq = kiemKho(x); danhMucHtml(x, S.kq, '', ''); } } catch (l) { kho = null; loiKho = l; }
+    if (luot !== luotMo) return doc.loadingTask.destroy?.(); if (!kho) { S.x = null; S.kq = null; } S.doc?.loadingTask.destroy?.(); S.doc = doc; S.ten = ten; S.chon = ''; S.muc = ''; S.cho = -1; $('vi-mb').hidden = $('vi-mc').hidden = $('vi-sh').hidden = true; cacKhung.forEach(k => k.datTep(doc)); S.mau = mau; nutMau(mau); if (ngoai) chuTen(ngoai.cs.document); $('ten-tep').textContent = ten; document.body.classList.toggle('khong-kho', !kho); hienBoCuc(); theTrang();
+    $('sach').hidden = !kho; $('khop').hidden = true; $('nguon-ct').hidden = !kho; $('nguon-ct').textContent = kho ? chuNguon(kho) : ''; $('nguon-ct').classList.toggle('chu-do', !!kho && !coNguon(kho)); S.khop = null;
     if (!kho) { bao(() => loiKho ? L(`Kho trong tệp này không đọc được (${chuL(loiKho)}). Đang xem như PDF thường.`, `The store in this file could not be read (${chuL(loiKho)}). Showing it as a plain PDF.`) : L('Tệp này không có kho, nên đang xem như PDF thường.', 'This file has no store, so it is shown as a plain PDF.'), '', 'vang'); $('vang-mb').hidden = $('vang-mc').hidden = true; veDanhMuc(); await Promise.all([mb.den(1), mc.den(Math.min(2, doc.numPages))]); theTrang(); return; }
     bao(''); await chon('');
     const so = await soVoiTrang(kho, doc), gay = lienKetGay(S.x), xau = so.lech.length || so.thua || gay.length; if (S.doc !== doc) return;
-    S.khop = { xau, tong: so.tong }; chuKhop(); $('khop').className = 'tag ' + (xau ? 'mt' : 'ok');
+    S.khop = { xau, tong: so.tong }; chuKhop(); $('khop').hidden = false; $('khop').className = 'tag ' + (xau ? 'mt' : 'ok');
     if (xau) bao(() => [L('Kho không còn khớp với bản vẽ, đừng tin các liên kết cho tới khi kiểm lại.', 'The store no longer matches the drawing. Do not trust the links until they are checked again.'), ...so.lech.map(l => { const t = `${L('Trang', 'Page')} ${l.so} (${S.x?.D(l.ten) ?? l.ten})`; return l.moi ? L(`${t} nay nằm ở trang ${l.moi}.`, `${t} is now page ${l.moi}.`) : l.mat ? L(`${t} đã mất.`, `${t} is gone.`) : L(`${t} đã đổi nội dung.`, `${t} has changed.`); }), so.thua ? L(`Có thêm ${so.thua} trang kho không biết.`, `The store does not know ${soIt(so.thua, 'extra page')}.`) : '', gay.length ? L(`Liên kết gãy: ${gay.join(', ')}.`, `Broken links: ${gay.join(', ')}.`) : ''].filter(Boolean).join(' '), '', 'xau');
   }
   const chuKhop = () => { const q = S.khop; $('khop').textContent = !q ? '' : q.xau ? L('Kho không khớp', 'Store does not match') : L(`Kho khớp ${q.tong}/${q.tong} trang`, `Store matches ${q.tong}/${q.tong} pages`); };
   const MAU_SO = [1, 2, 3];
-  const moFile = async f => { if (!f) return; $('mo-web').hidden = true; if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') return bao('Hãy chọn một tệp PDF.', 'Please choose a PDF file.', 'xau'); for (const i of MAU_SO) $('mau-' + i).setAttribute('aria-pressed', false); await mo_(new Uint8Array(await f.arrayBuffer()), f.name); };
-  const moMau = async so => { const t = `nghiapdf-mau-${so}.pdf`; $('mo-web').hidden = true; for (const i of MAU_SO) $('mau-' + i).setAttribute('aria-pressed', i === so); try { await mo_(new Uint8Array(await cauHinh.mau(t)), t); } catch (l) { bao('Không nạp được bản mẫu. Bấm "Mở tệp PDF" và chọn tệp mẫu đã tải về.', 'The sample could not be loaded. Press "Open a PDF" and choose a sample you have downloaded.', 'xau'); } };
+  const moFile = async f => { if (!f) return; $('mo-web').hidden = true; if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') return bao('Hãy chọn một tệp PDF.', 'Please choose a PDF file.', 'xau'); nutMau(0); const l = ++luotMo; await mo_(new Uint8Array(await f.arrayBuffer()), f.name, 0, l); };
+  const moMau = async so => { const t = `nghiapdf-mau-${so}.pdf`; $('mo-web').hidden = true; nutMau(so); const luot = ++luotMo; try { await mo_(new Uint8Array(await cauHinh.mau(t)), t, so, luot); } catch (l) { if (luot !== luotMo) return; nutMau(S.mau); bao('Không nạp được bản mẫu. Bấm "Mở tệp PDF" và chọn tệp mẫu đã tải về.', 'The sample could not be loaded. Press "Open a PDF" and choose a sample you have downloaded.', 'xau'); } };
   // Mở tệp ghi trong địa chỉ trang (?tep=...).
   let web = null;
-  async function moWeb() { const d = web; $('mo-web').hidden = true; for (const i of MAU_SO) $('mau-' + i).setAttribute('aria-pressed', false); bao(`Đang tải ${d.ten} từ ${d.noi}…`, `Downloading ${d.ten} from ${d.noi}…`); let b; try { b = await taiTep(d); } catch (l) { return bao(() => L(`Không tải được ${d.ten} từ ${d.noi} (${chuL(l)}). Nơi để tệp phải cho phép trang web khác đọc. Bạn vẫn có thể tải tệp về máy rồi thả vào đây.`, `Could not download ${d.ten} from ${d.noi} (${chuL(l)}). The host must allow other sites to read the file. You can still download it yourself and drop it here.`), '', 'xau'); } await mo_(b, d.ten); }
+  async function moWeb() { const d = web; $('mo-web').hidden = true; nutMau(0); const luot = ++luotMo; bao(`Đang tải ${d.ten} từ ${d.noi}…`, `Downloading ${d.ten} from ${d.noi}…`); let b; try { b = await taiTep(d); } catch (l) { if (luot !== luotMo) return; nutMau(S.mau); return bao(() => L(`Không tải được ${d.ten} từ ${d.noi} (${chuL(l)}). Nơi để tệp phải cho phép trang web khác đọc. Bạn vẫn có thể tải tệp về máy rồi thả vào đây.`, `Could not download ${d.ten} from ${d.noi} (${chuL(l)}). The host must allow other sites to read the file. You can still download it yourself and drop it here.`), '', 'xau'); } await mo_(b, d.ten, 0, luot); }
   const luuDuoc = async (t, b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b], { type: 'application/pdf' })); a.download = t; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
   async function xuatSach() {
     bao('Đang tạo bản sạch…', 'Making a clean copy…'); try { const b = await banSach(lib, S.doc, moTep), t = S.ten.replace(/\.pdf$/i, '') + L('-sach.pdf', '-clean.pdf'); await luuDuoc(t, b); bao(`Đã tạo ${t}: còn đủ trang và link, không còn kho.`, `Created ${t}: all pages and links kept, store removed.`, 'tot'); }
@@ -1574,13 +1579,14 @@ async function khoiDong(cauHinh = {}) {
   }
   const chuTach = () => { $('tach-kq').textContent = ngoai ? L('Đưa về', 'Bring back') : L('Tách ra', 'Detach'); }, chuThu = () => { $('thu').textContent = $('nhom-kq').dataset.thu === '1' ? L('Mở', 'Open') : L('Thu lại', 'Collapse'); };
   const chuWeb = () => { if (web && !web.loi) $('mo-web').textContent = L('Mở tệp từ ', 'Open the file from ') + web.noi; };
+  function chuTen(t) { t.title = t === document ? L('NghiaPDF đọc hiểu, bản mẫu', 'NghiaPDF reader, prototype') : L('Kết quả · ', 'Result · ') + S.ten; }
   // Chữ viết sẵn trong index.html: bản tiếng Anh nằm ở data-en (chữ) và data-en-nhan (tên cho trình đọc màn hình).
   function chuTinh(t) {
     for (const n of t.querySelectorAll('[data-en],[data-en-nhan]')) {
       const d = n.dataset; if (d.en !== undefined) { d.vi ??= n.textContent; n.textContent = L(d.vi, d.en); }
       if (d.enNhan !== undefined) { d.viNhan ??= n.getAttribute('aria-label'); n.setAttribute('aria-label', L(d.viNhan, d.enNhan)); }
     }
-    t.documentElement.lang = NN; t.title = t === document ? L('NghiaPDF đọc hiểu, bản mẫu', 'NghiaPDF reader, prototype') : L('Kết quả · ', 'Result · ') + S.ten;
+    t.documentElement.lang = NN; chuTen(t);
     if (t === document) for (const n of NGON_NGU) $('nn-' + n).setAttribute('aria-pressed', n === NN);
   }
   // Đổi ngôn ngữ ngay tại chỗ: giữ nguyên tệp, lựa chọn, trang và độ phóng to đang xem.
