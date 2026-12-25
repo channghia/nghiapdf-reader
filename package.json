@@ -1,0 +1,17 @@
+{
+  "name": "nghiapdf-reader",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hybrid PDF that carries its own evidence store, with a client-side viewer (prototype)",
+  "type": "module",
+  "author": "Chân Nghĩa",
+  "license": "Apache-2.0",
+  "scripts": {
+    "xem": "python3 -m http.server -d web 8000",
+    "dung": "bash tao-mau/lam.sh",
+    "test": "node kiem-thu/chay.mjs"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.100"
+  }
+}

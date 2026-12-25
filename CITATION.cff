@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "Khi dùng hoặc nhắc tới cấu trúc này, xin ghi: Cấu trúc NghiaPDF, tác giả Chân Nghĩa."
+title: "NghiaPDF: PDF lai mang sẵn kho dẫn chứng"
+type: software
+version: 0.1.0
+date-released: 2026-12-25
+license: Apache-2.0
+authors:
+  - name: "Chân Nghĩa"

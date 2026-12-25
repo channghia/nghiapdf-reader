@@ -1,0 +1,8 @@
+// Gộp trang web, PDF.js, ba tệp mẫu và các giấy phép thành một tệp HTML chạy ngoại tuyến.
+import fs from 'fs'; import { fileURLToPath } from 'url'; const G = fileURLToPath(new URL('..', import.meta.url)), R = f => fs.readFileSync(G + f), b = f => R(f).toString('base64');
+const app = R('web/app.js').toString().replace(/^export (async function|function|const|class)/gm, '$1'); if (/<\/script/i.test(app)) throw new Error('app.js có </script');
+const phep = ['NOTICE', 'LICENSE', 'THIRD-PARTY-NOTICES.md', ...fs.readdirSync(G + 'giay-phep').sort().map(f => 'giay-phep/' + f)].map(f => `===== ${f} =====\n${R(f)}`).join('\n\n'); if (/<\/script/i.test(phep)) throw new Error('giấy phép có </script');
+const kho = `<script type="text/plain" id="ma-pdfjs">${b('web/pdfjs/pdf.min.mjs')}</script>\n<script type="text/plain" id="ma-worker">${b('web/pdfjs/pdf.worker.min.mjs')}</script>\n${[1, 2, 3].map(i => `<script type="text/plain" id="ma-mau-${i}">${b(`web/mau/nghiapdf-mau-${i}.pdf`)}</script>`).join('\n')}\n`;
+const chay = `<script type="module">\n${app}\nconst lay = i => Uint8Array.from(atob(document.getElementById(i).textContent), c => c.charCodeAt(0)), url = i => URL.createObjectURL(new Blob([lay(i)], { type: 'text/javascript' }));\nkhoiDong({ pdfjs: url('ma-pdfjs'), worker: url('ma-worker'), mau: async t => lay('ma-' + t.slice(9, -4)).buffer });\n</script>`;
+const h = R('web/index.html').toString(), i = h.indexOf('<script type="module">'), j = h.indexOf('</script>', i) + 9; fs.mkdirSync(G + 'tai-ve', { recursive: true });
+fs.writeFileSync(G + 'tai-ve/NghiaPDF-doc-hieu-ban-mau.html', h.slice(0, i) + `<script type="text/plain" id="giay-phep">\n${phep}\n</script>\n` + kho + chay + h.slice(j));

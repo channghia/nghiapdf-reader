@@ -1,0 +1,10 @@
+NghiaPDF
+Copyright 2026 Chân Nghĩa
+
+Bộ này gồm mã nguồn và cấu trúc trình bày NghiaPDF (dẫn chứng, kết luận, quyết định, nối với nhau trong một kho nhúng trong tệp PDF), do Chân Nghĩa đưa ra.
+Ai phát hành lại bộ này, nguyên bản hay đã sửa, phải giữ kèm tệp NOTICE này.
+
+This product includes the source code and the NghiaPDF document structure (evidence, conclusion and decision linked in a store embedded in a PDF), created by Chân Nghĩa.
+Anyone who redistributes it, changed or unchanged, must keep this NOTICE file with it.
+
+Thành phần của người khác / third-party parts: THIRD-PARTY-NOTICES.md
