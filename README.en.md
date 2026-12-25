@@ -29,7 +29,7 @@ These links live in an **evidence store**, a JSON file embedded in the PDF itsel
 
 ![Panel P-08 is covered by two sections that disagree, so the numbers that depend on them are outlined in red](tai-lieu/anh/mau-thuan.png)
 
-Store format (in Vietnamese): [tai-lieu/DINH-DANG-KHO.md](tai-lieu/DINH-DANG-KHO.md)
+Store format: [tai-lieu/DINH-DANG-KHO.en.md](tai-lieu/DINH-DANG-KHO.en.md)
 
 ## Try it
 
@@ -71,7 +71,7 @@ You may use, change and share this, commercially too, on two terms:
 - **Redistributing the code or these documents:** keep `LICENSE` and [NOTICE](NOTICE), and say which files you changed. The licence requires this.
 - **Reports made with this structure:** put `Cấu trúc NghiaPDF, tác giả Chân Nghĩa` (NghiaPDF structure, by Chân Nghĩa) on the first page. This is a convention of the format. The tools here write it on the first page, in the file's keywords and in the store, and the viewer says so when a file lacks it.
 
-Please use the [store format](tai-lieu/DINH-DANG-KHO.md) as it is rather than renaming fields, so that anyone's report opens in the same viewer and reads the same way.
+Please use the [store format](tai-lieu/DINH-DANG-KHO.en.md) as it is rather than renaming fields, so that anyone's report opens in the same viewer and reads the same way.
 
 **Finding reports in this structure:** search for the exact phrase `"Cấu trúc NghiaPDF"`, on the web or in your own folders.
 

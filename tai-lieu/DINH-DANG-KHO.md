@@ -1,5 +1,7 @@
 # Định dạng kho NghiaPDF, phiên bản 1 (bản mẫu)
 
+[English](DINH-DANG-KHO.en.md)
+
 Một tệp PDF thường, bên trong nhúng một tệp JSON tên `nghiapdf-kho.json` (PDF EmbeddedFiles, `/AFRelationship /Data`, có ghi ở `/AF`). Không khóa. App khác thấy trang và link; một số app hiện kho như tệp đính kèm.
 
 Toạ độ: điểm PDF (1/72 inch), gốc dưới-trái, ô `o` = [x0, y0, x1, y1]. Chiều dọc tường `tu`, `den`, `s`: mm.
@@ -60,7 +62,7 @@ Trang đầu tệp PDF có một link thường (`/URI`) tới trang web NghiaPD
 Kho có thể do người lạ gửi, nên trang web kiểm trước khi dùng: trường số (`trang`, `o`, `tu`, `den`…) mà không phải số thì từ chối cả kho và xem tệp như PDF thường; mọi chữ trong kho được hiện như chữ, không chạy như mã.
 
 ## Dựng lại
-Mã ở thư mục `tao-mau/`: `lam.sh` chạy cả chuỗi: vẽ trang và ghi kho thô, `gan_link.py` gắn link web, `ghi_van.mjs` tính dấu vân, `nhung.py` nhúng kho, `dong_goi.mjs` gộp HTML. Phép thử ở `kiem-thu/`. PDF.js 6.5.438 (bản legacy). Bước tạo tệp dùng reportlab và pypdf.
+Mã ở thư mục `tao-mau/`: `lam.sh` chạy cả chuỗi: vẽ trang và ghi kho thô, `gan_link.py` gắn link web và dòng ghi nguồn, `ghi_van.mjs` tính dấu vân, `nhung.py` nhúng kho, `dong_goi.mjs` gộp HTML. Phép thử ở `kiem-thu/`. PDF.js 6.5.438 (bản legacy). Bước tạo tệp dùng reportlab và pypdf.
 
 ## Tệp tài liệu (không phải bản vẽ): loai: 'y'
 
