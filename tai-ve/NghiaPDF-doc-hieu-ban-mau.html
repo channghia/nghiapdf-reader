@@ -1109,6 +1109,63 @@ function lienKetGay(x) {
   for (const l of [...k.ket_luan, ...(k.chi_tieu || [])]) for (const d of l.dua_tren) if (!x.dc.has(d)) g.push(d);
   return [...new Set(g)];
 }
+// ---- Lớp (layer) của PDF. PDF.js dựng lại tệp thì bỏ mất bảng ghi lớp nào đang tắt, nên lớp ẩn sẽ hiện ra. Ở đây ghi bảng đó trở lại vào cuối tệp.
+const loiLop = () => loi2('không giữ được trạng thái của các lớp đang tắt', 'the switched-off layers could not be kept off');
+const chuTho = b => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return s; };
+const boNen = async b => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+// xem, giay: lớp có hiện khi xem trên màn hình, khi in hay không
+async function trangThaiLop(doc) {
+  const [xem, giay] = await Promise.all(['display', 'print'].map(intent => doc.getOptionalContentConfig({ intent })));
+  return { xem, giay, ds: [...xem].map(([id, g]) => ({ id, ten: g.name, xem: g.visible, giay: giay.getGroup(id).visible })) };
+}
+const soLopTat = async doc => (await trangThaiLop(doc)).ds.filter(l => !l.xem || !l.giay).length;
+// Đọc cấu trúc của tệp do chính PDF.js vừa ghi: mục lục đối tượng, gốc tệp, và số hiệu của mọi đối tượng là một lớp.
+async function docCauTruc(b) {
+  const so = (s, k) => +(s.match(new RegExp(`/${k} (\\d+)`))?.[1] ?? NaN), laLop = s => /^\s*<<[^]*\/Type\s*\/OCG(?![A-Za-z0-9])/.test(s);
+  const dong = async vt => {        // một dòng dữ liệu (stream): phần khai báo và nội dung đã bỏ nén
+    const s = chuTho(b.subarray(vt, vt + 4096)), i = s.indexOf('>> stream\n'), khai = s.slice(0, i), dai = so(khai, 'Length'); if (i < 0 || !(dai >= 0)) throw loiLop();
+    const d = b.subarray(vt + i + 10, vt + i + 10 + dai); return [khai, /\/Filter\s*\/FlateDecode/.test(khai) ? await boNen(d) : d];
+  };
+  const truoc = +(chuTho(b.subarray(-64)).match(/startxref\s+(\d+)\s+%%EOF\s*$/)?.[1] ?? NaN); if (!(truoc < b.length)) throw loiLop();
+  const [khai, bang] = await dong(truoc), goc = so(khai, 'Root'), size = so(khai, 'Size'), W = khai.match(/\/W \[(\d+) (\d+) (\d+)\]/)?.slice(1).map(Number); if (!W || !(size > goc) || /\/Encrypt /.test(khai) || !/\/Index \[0 \d+\]/.test(khai)) throw loiLop();
+  const muc = []; for (let p = 0; p < bang.length;) muc.push(W.map(n => { let v = 0; while (n--) v = v * 256 + bang[p++]; return v; }));
+  const lop = [], vt = muc.filter(m => m[0] === 1).map(m => m[1]).concat(b.length).sort((x, y) => x - y), sau = new Map(vt.map((v, i) => [v, vt[i + 1]])); let chuGoc = '';
+  for (const [i, [loai, cho]] of muc.entries()) if (loai === 1) {
+    const s = chuTho(b.subarray(cho, i === goc ? sau.get(cho) : Math.min(sau.get(cho), cho + 65536))).replace(/^\d+ \d+ obj\s/, '');
+    if (i === goc) chuGoc = s.slice(0, s.lastIndexOf('>>')); else if (!s.includes('>> stream\n') && laLop(s)) lop.push(i);
+  }
+  for (const n of new Set(muc.filter(m => m[0] === 2).map(m => m[1]))) {      // các đối tượng gói chung trong một dòng dữ liệu
+    const [kh, nd] = await dong(muc[n][1]), s = chuTho(nd), F = so(kh, 'First'), hs = s.slice(0, F).trim().split(/\s+/).map(Number);
+    for (let i = 0; i < hs.length; i += 2) if (laLop(s.slice(F + hs[i + 1], i + 3 < hs.length ? F + hs[i + 3] : undefined))) lop.push(hs[i]);
+  }
+  if (!/^<<[^]*\/Type\s*\/Catalog/.test(chuGoc) || /\/OCProperties/.test(chuGoc)) throw loiLop(); return { lop, goc, size, truoc, chuGoc, info: khai.match(/\/Info \d+ \d+ R/)?.[0] || '' };
+}
+// Ghi thêm vào cuối tệp một gốc mới có bảng lớp, và một mục lục trỏ về mục lục cũ. Phần đã có trong tệp không bị đụng tới.
+function themBangLop(b, c, bangLop) {
+  const g = `${c.goc} 0 obj\n${c.chuGoc} /OCProperties ${bangLop}>>\nendobj\n`, x = b.length + g.length, dong = v => String.fromCharCode(1, ...[4, 3, 2, 1, 0].map(k => Math.floor(v / 256 ** k) % 256));
+  const duoi = `${g}${c.size} 0 obj\n<< /Type /XRef /Size ${c.size + 1} /Root ${c.goc} 0 R ${c.info} /Prev ${c.truoc} /Index [${c.goc} 1 ${c.size} 1] /W [1 5 0] /Length 12>> stream\n${dong(b.length)}${dong(x)}\nendstream\nendobj\nstartxref\n${x}\n%%EOF\n`;
+  const ra = new Uint8Array(b.length + duoi.length); ra.set(b); for (let i = 0; i < duoi.length; i++) ra[b.length + i] = duoi.charCodeAt(i); return ra;
+}
+// Phần nào trong từng trang đang hiện, phần nào đang ẩn, theo đúng thứ tự vẽ. Dùng để so bản sạch với bản gốc.
+async function dauAnHien(lib, doc, t) {
+  const ra = [];
+  for (let i = 1; i <= doc.numPages; i++) { const p = await doc.getPage(i), l = await p.getOperatorList({ annotationMode: 0 }); l.fnArray.forEach((f, j) => { const [ten, q] = l.argsArray[j] || []; if (f === lib.OPS.beginMarkedContentProps && ten === 'OC') ra.push(`${i}${t.xem.isVisible(q) ? 'h' : 'a'}${t.giay.isVisible(q) ? 'h' : 'a'}`); }); p.cleanup(); }
+  return ra.join();
+}
+async function giuLop(lib, ra, doc, moTep) {
+  const cu = await trangThaiLop(doc); if (cu.ds.every(l => l.xem && l.giay)) return ra;       // không có lớp nào tắt thì không cần làm gì
+  const c = await docCauTruc(ra), R = ds => `[${ds.map(n => n + ' 0 R').join(' ')}]`; if (!c.lop.length) return ra;       // lớp tắt không dùng ở trang nào
+  // Số hiệu trong tệp mới khác tệp cũ nên nhận lớp theo tên. Hai lớp trùng tên mà một tắt một bật thì không đoán.
+  const d = await moTep(themBangLop(ra, c, `<</OCGs ${R(c.lop)} /D <</BaseState /ON>>>>`)), moi = (await trangThaiLop(d)).ds.filter(l => l.ten !== null).map(l => ({ so: parseInt(l.id), ten: l.ten })); d.loadingTask.destroy?.(); const theoTen = new Map();
+  for (const l of cu.ds) { const q = theoTen.get(l.ten); if (q && (q.xem !== l.xem || q.giay !== l.giay)) theoTen.set(l.ten, { lech: true }); else if (!q) theoTen.set(l.ten, l); }
+  if (moi.some(l => theoTen.get(l.ten)?.lech)) throw loi2('có hai lớp trùng tên, một đang tắt một đang bật', 'two layers share a name, one off and one on');
+  const tt = moi.map(l => ({ ...l, ...(theoTen.get(l.ten) ? { xem: theoTen.get(l.ten).xem, giay: theoTen.get(l.ten).giay } : { xem: true, giay: true }) })), khac = R(tt.filter(l => l.xem !== l.giay).map(l => l.so));
+  // lớp chỉ hiện khi in, hoặc chỉ hiện khi xem: thêm luật tự đổi theo việc đang làm
+  const AS = khac === '[]' ? '' : ` /AS [<</Event /View /Category [/View] /OCGs ${khac}>> <</Event /Print /Category [/Print] /OCGs ${khac}>>]`;
+  const xong = themBangLop(ra, c, `<</OCGs ${R(tt.map(l => l.so))} /D <</BaseState /ON /OFF ${R(tt.filter(l => !l.xem && !l.giay).map(l => l.so))} /Order ${R(tt.map(l => l.so))}${AS}>>>>`);
+  const k = await moTep(xong.slice()), kt = await trangThaiLop(k), khop = await dauAnHien(lib, doc, cu) === await dauAnHien(lib, k, kt); k.loadingTask.destroy?.(); if (!khop) throw loiLop();       // không khớp thì thà không xuất
+  return xong;
+}
 // Bản sạch: PDF.js dựng lại tệp chỉ từ các trang; ẩn mục tệp nhúng rồi dựng lại lần nữa để dữ liệu kho rơi hẳn ra.
 async function banSach(lib, doc, moTep) {
   let ra = await doc.extractPages([{ document: null }]);
@@ -1117,6 +1174,7 @@ async function banSach(lib, doc, moTep) {
   const kim = new TextEncoder().encode('/EmbeddedFiles');
   for (let i = 0; i + kim.length < ra.length; i++) { let j = 0; while (j < kim.length && ra[i + j] === kim[j]) j++; if (j === kim.length) ra[i + 1] = 88; }
   const d2 = await moTep(ra); ra = new Uint8Array(await d2.extractPages([{ document: null }]));
+  ra = await giuLop(lib, ra, doc, moTep);
   const d3 = await moTep(ra.slice()), con = await d3.getAttachments();
   if (d3.numPages !== doc.numPages || (con && (con instanceof Map ? con.size : Object.keys(con).length))) throw loi2('Bản sạch không qua được bước kiểm lại', 'the clean copy failed its re-check');
   return ra;
@@ -1527,7 +1585,7 @@ async function khoiDong(cauHinh = {}) {
   async function moWeb() { const d = web; $('mo-web').hidden = true; nutMau(0); const luot = ++luotMo; bao(`Đang tải ${d.ten} từ ${d.noi}…`, `Downloading ${d.ten} from ${d.noi}…`); let b; try { b = await taiTep(d); } catch (l) { if (luot !== luotMo) return; nutMau(S.mau); return bao(() => L(`Không tải được ${d.ten} từ ${d.noi} (${chuL(l)}). Nơi để tệp phải cho phép trang web khác đọc. Bạn vẫn có thể tải tệp về máy rồi thả vào đây.`, `Could not download ${d.ten} from ${d.noi} (${chuL(l)}). The host must allow other sites to read the file. You can still download it yourself and drop it here.`), '', 'xau'); } await mo_(b, d.ten, 0, luot); }
   const luuDuoc = async (t, b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b], { type: 'application/pdf' })); a.download = t; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
   async function xuatSach() {
-    bao('Đang tạo bản sạch…', 'Making a clean copy…'); try { const b = await banSach(lib, S.doc, moTep), t = S.ten.replace(/\.pdf$/i, '') + L('-sach.pdf', '-clean.pdf'); await luuDuoc(t, b); bao(`Đã tạo ${t}: còn đủ trang và link, không còn kho.`, `Created ${t}: all pages and links kept, store removed.`, 'tot'); }
+    bao('Đang tạo bản sạch…', 'Making a clean copy…'); try { const b = await banSach(lib, S.doc, moTep), t = S.ten.replace(/\.pdf$/i, '') + L('-sach.pdf', '-clean.pdf'), n = await soLopTat(S.doc); await luuDuoc(t, b); bao(`Đã tạo ${t}: còn đủ trang và link, không còn kho.${n ? ` Tệp có ${n} lớp đang tắt: trong bản sạch vẫn tắt, nhưng người nhận bật lại được.` : ''}`, `Created ${t}: all pages and links kept, store removed.${n ? ` ${soIt(n, 'layer')} switched off: still off in the clean copy, but the recipient can switch ${n === 1 ? 'it' : 'them'} on.` : ''}`, 'tot'); }
     catch (l) { bao(() => /declin|cancel|denied/i.test(l.code + ' ' + l.message) ? L('Bạn chưa lưu bản sạch.', 'The clean copy was not saved.') : L('Chưa tạo được bản sạch: ', 'Could not make the clean copy: ') + chuL(l), '', 'xau'); }
   }
   for (const w of ['mc', 'sh', 'mb']) $('vi-' + w).addEventListener('wheel', q => { const h = $('vi-' + w); if (h.scrollWidth > h.clientWidth && Math.abs(q.deltaY) > Math.abs(q.deltaX)) { q.preventDefault(); h.scrollLeft += q.deltaMode ? q.deltaY * 30 : q.deltaY; } }, { passive: false });
