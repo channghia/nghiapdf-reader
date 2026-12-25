@@ -33,6 +33,8 @@ Các mối nối này được ghi trong một **kho dẫn chứng** (một tệ
 
 ## Chạy thử
 
+**Video hướng dẫn dùng:** [xem 2 phút rưỡi, phụ đề Việt và Anh](https://channghia.github.io/nghiapdf-reader/tai-lieu/video/huong-dan-dung.mp4)
+
 **Trên web:** mở https://channghia.github.io/nghiapdf-reader/web/
 
 **Không cần mạng:** tải [tai-ve/NghiaPDF-doc-hieu-ban-mau.html](tai-ve/NghiaPDF-doc-hieu-ban-mau.html) về máy rồi mở bằng trình duyệt. Tệp này đã có đủ ba bản vẽ mẫu, không cần cài gì và không cần mạng.

@@ -33,6 +33,8 @@ Store format: [tai-lieu/DINH-DANG-KHO.en.md](tai-lieu/DINH-DANG-KHO.en.md)
 
 ## Try it
 
+**Video guide:** [two and a half minutes, Vietnamese and English captions](https://channghia.github.io/nghiapdf-reader/tai-lieu/video/huong-dan-dung.mp4)
+
 **On the web:** open https://channghia.github.io/nghiapdf-reader/web/?lang=en
 
 **Offline:** download [tai-ve/NghiaPDF-doc-hieu-ban-mau.html](tai-ve/NghiaPDF-doc-hieu-ban-mau.html) and open it in a browser. It contains three sample drawings and needs no install and no network.
