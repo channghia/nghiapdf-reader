@@ -103,17 +103,19 @@ npm test        # about a minute
 - **Some PDFs may display incompletely:** scans compressed with JBIG2 or JPEG 2000, and fonts that are not embedded, because those parts of PDF.js are not included here.
 - The interface is in Vietnamese only.
 
-## Prior work
+## Where the idea came from
 
-Linked views are not a new idea; the standard term is coordinated multiple views. This project applies it to checking drawings, linked by evidence, conclusion and decision.
+Having to flip between plan, sections and details to check drawings, Chân Nghĩa arrived at this approach independently: viewing several logically related pages at the same time. Only afterwards did the author learn that this direction had already been researched, under the name "coordinated multiple views".
+
+- **Already existed:** linked multiple views (North and Shneiderman, 2000), and embedding data in a PDF (Factur-X / ZUGFeRD invoices).
+- **The author's part:** linking evidence, conclusion and decision into one store inside the PDF file; choosing the starting pane by the object, panels from the plan, shitaji from the section; the rules for flagging what is missed, contradictory or surplus.
+- **Not done yet:** no measurement of how much faster or less error-prone checking becomes with this approach.
+
+The code was written by AI tools to the author's instructions.
 
 - C. North, B. Shneiderman (2000), [Snap-together visualization: can users construct and operate coordinated visualizations?](https://www.cs.umd.edu/users/ben/papers/North2000Snapa.pdf), International Journal of Human-Computer Studies 53, 715–739.
 - M. Q. Wang Baldonado, A. Woodruff, A. Kuchinsky (2000), [Guidelines for Using Multiple Views in Information Visualization](https://courses.ischool.berkeley.edu/i247/f05/readings/Baldonado_MultipleViews_AVI00.pdf), AVI 2000.
 - Embedding structured data in a PDF is established too, for example in [Factur-X / ZUGFeRD](https://fnfe-mpe.org/factur-x/factur-x_en/) e-invoices: PDF for people, XML for machines.
-
-## How it was made
-
-Author: **Chân Nghĩa**, who came up with the idea, decided how it should work and tested it by hand. AI coding tools wrote the code to those instructions.
 
 ## Licence
 

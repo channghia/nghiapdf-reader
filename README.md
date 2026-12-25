@@ -103,17 +103,19 @@ npm test        # khoảng một phút
 - **Một số PDF có thể hiện thiếu:** ảnh quét nén kiểu JBIG2 hoặc JPEG 2000, và phông chữ không nhúng trong tệp, vì bộ này chưa kèm các phần đó của PDF.js.
 - Giao diện chỉ có tiếng Việt.
 
-## Ý tưởng có trước
+## Nguồn gốc ý tưởng
 
-Nhiều khung nhìn liên kết với nhau không phải ý mới. Tên chuẩn là đa khung nhìn liên kết (coordinated multiple views). Dự án này đem ý đó vào việc kiểm bản vẽ, nối theo dẫn chứng, kết luận và quyết định.
+Khi phải lật giữa mặt bằng, mặt cắt và chi tiết để kiểm bản vẽ, Chân Nghĩa tự đi tới cách làm này: xem cùng lúc nhiều trang có quan hệ logic với nhau. Sau đó tác giả mới biết hướng này đã được nghiên cứu, với tên "đa khung nhìn liên kết" (coordinated multiple views).
+
+- **Đã có trước:** nhiều khung nhìn liên kết (North và Shneiderman, 2000), và nhúng dữ liệu vào PDF (hóa đơn Factur-X / ZUGFeRD).
+- **Phần của tác giả:** nối dẫn chứng, kết luận, quyết định thành một kho trong tệp PDF; chọn khung bắt đầu theo đối tượng, tấm từ mặt bằng, shitaji từ mặt cắt; quy tắc báo sót, mâu thuẫn và thừa.
+- **Chưa làm:** chưa đo xem cách này giúp kiểm nhanh hơn hay ít sai hơn bao nhiêu.
+
+Mã do công cụ AI viết theo chỉ dẫn của tác giả.
 
 - C. North, B. Shneiderman (2000), [Snap-together visualization: can users construct and operate coordinated visualizations?](https://www.cs.umd.edu/users/ben/papers/North2000Snapa.pdf), International Journal of Human-Computer Studies 53, 715–739.
 - M. Q. Wang Baldonado, A. Woodruff, A. Kuchinsky (2000), [Guidelines for Using Multiple Views in Information Visualization](https://courses.ischool.berkeley.edu/i247/f05/readings/Baldonado_MultipleViews_AVI00.pdf), AVI 2000.
 - Nhúng dữ liệu có cấu trúc vào PDF cũng đã có người làm, ví dụ hoá đơn điện tử [Factur-X / ZUGFeRD](https://fnfe-mpe.org/factur-x/factur-x_en/): PDF cho người đọc, XML cho máy.
-
-## Ai làm
-
-Tác giả: **Chân Nghĩa**, người đưa ra ý tưởng, quyết định cách hoạt động và tự thử. Mã do công cụ lập trình AI viết theo chỉ dẫn đó.
 
 ## Giấy phép
 
