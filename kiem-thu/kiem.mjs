@@ -43,7 +43,7 @@ for (const so of [1, 2, 3]) {
   }
   for (const d of x.k.dan_chung) if (xem.has(d.id) && x.dungDc(d.id).length > 1) for (const o of x.dungDc(d.id)) ok(xem.get(d.id).has(o), `${ten}${d.id} → ${o}`);
   for (const t of x.tam) for (const [q, o] of [['aiban', t.aiban[0].o], ['thân', (t.o || {}).o || x.cho('tam', t.id)[0].o]]) { await A.chon(''); await nghi(170); await nhan(A.mb, ...giua(o)); ok(S.chon.startsWith('tam:' + t.id), `${ten}bấm ${q} ${t.id} → ${S.chon}`); }
-  for (const s of x.shitaji) for (const q of s.aiban) { const w = A[a.cuaCua(x, q.trang)]; await A.chon('tam:' + x.tam[0].id); await w.den(q.trang); await nghi(170); await nhan(w, ...giua(q.hinh || q.o)); ok(S.chon === 'shitaji:' + s.id, `${ten}bấm ${s.id} trang ${q.trang} → ${S.chon}`); }
+  for (const s of x.shitaji) for (const q of s.aiban) { const w = A[a.cuaCua(x, q.trang)]; await A.chon('tam:' + x.tam[0].id); await w.den(q.trang); await nghi(170); await nhan(w, ...giua(q.hinh || q.o)); const mo = $('mo-' + a.cuaCua(x, q.trang)); ok(S.chon === 'tam:' + x.tam[0].id && !mo.hidden && mo.textContent.endsWith(s.id), `${ten}bấm ${s.id} trang ${q.trang}: chỉ hiện nút, vẫn ở ${S.chon}`); await nut2({ ...mo.dataset }); ok(S.chon === 'shitaji:' + s.id, `${ten}bấm nút mở ${s.id} trang ${q.trang} → ${S.chon}`); }
   for (const m of x.k.mat_cat) { await A.chon('mc:' + m.id); for (const v of x.vungCuaMc(m.id)) for (const p of x.tamTrong(v.tuyen, v.tu, v.den)) ok(D('chon').has('tam:' + p.doi_tuong), `${ten}cắt ${m.id} → ${p.doi_tuong}`); }
   // --- một đối tượng ở nhiều chỗ, nhiều trang
   for (const o of x.k.doi_tuong) {

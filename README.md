@@ -22,7 +22,7 @@ AI làm ra bản vẽ và tài liệu nhanh hơn người kịp kiểm. Muốn t
 
 Các mối nối này được ghi trong một **kho dẫn chứng** (một tệp JSON) nhúng ngay trong tệp PDF. App đọc PDF nào cũng mở được tệp như bình thường. Mở bằng trang web này thì có thêm:
 
-- **Bốn ô liên kết:** Kết quả, Mặt bằng, Mặt cắt, Shosai (詳細, bản vẽ chi tiết). Chọn một tấm hay bấm một con số thì cả bốn ô cùng tới đúng chỗ.
+- **Bốn ô liên kết:** Kết quả, Mặt bằng, Mặt cắt, Shosai (詳細, bản vẽ chi tiết). Chọn một tấm hay bấm một con số thì cả bốn ô cùng tới đúng chỗ. Đang xem một tấm mà bấm trúng tấm khác ở ô dẫn chứng thì ô Kết quả đứng yên, muốn sang thì bấm nút "Mở tấm này".
 - **Tự báo chỗ yếu:** sót (chưa có mặt cắt), mâu thuẫn (một chỗ có hai mặt cắt), thừa (mặt cắt không gắn với đâu), và dữ kiện chưa kết luận nào giải thích. Mã tính ra từ kho, không phải AI đoán.
 - **Báo khi bản vẽ đã đổi:** kho ghi dấu vân của từng trang, trang đổi chữ thì có cảnh báo.
 - **Xuất bản sạch:** tạo tệp PDF không còn kho để gửi đi.

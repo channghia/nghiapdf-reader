@@ -22,7 +22,7 @@ AI produces drawings and documents faster than people can check them. To trust o
 
 These links live in an **evidence store**, a JSON file embedded in the PDF itself. Any PDF reader opens the file as usual. In this viewer you also get:
 
-- **Four linked panes:** result, plan, section, detail (shosai, 詳細). Pick a panel or click a number and all four go to the right place.
+- **Four linked panes:** result, plan, section, detail (shosai, 詳細). Pick a panel or click a number and all four go to the right place. Clicking another panel in an evidence pane leaves the result where it is; the "Open this panel" button switches to it.
 - **Weak spots flagged:** places with no section, places with two conflicting sections, sections tied to nothing, and facts that no conclusion explains. Plain code computes these from the store; no AI guesses at them.
 - **A warning when the drawing changed:** the store keeps a fingerprint of each page's text.
 - **Clean export:** a copy of the PDF without the store.

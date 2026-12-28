@@ -41,7 +41,7 @@ A `?` marks an optional field.
 | `nguon` | `dan_chung, trang, o, doc` | where that evidence is read on the drawing. A contradiction has two rows or more |
 | `noi` | `doi_tuong, dan_chung, muc` | many-to-many links between objects and evidence. `muc` is the item number: 1 to 10 for a panel, S1 and S2 for a shitaji (listed below) |
 | `ket_qua` | `doi_tuong, trang, o, mat_chinh?` | the result sheet of each object. `mat_chinh` is the box of the panel's front view, coloured by which section governs which part |
-| `chi_tieu` | `id, doi_tuong, ten, gia_tri, trang, o, dua_tren[dan_chung], chi_vao?, so_cho?` | each number on a result sheet, its value, and the evidence it rests on (`dua_tren`). `chi_vao` points at one exact spot: `DC-12.2` is the second `nguon` row of DC-12. `so_cho` is the quantity stated on the result sheet, compared with the number of places counted |
+| `chi_tieu` | `id, doi_tuong, ten, gia_tri, trang, o, dua_tren[dan_chung], chi_vao?, so_cho?, kiem?, ghi_chu?` | each number on a result sheet, its value, and the evidence it rests on (`dua_tren`). `chi_vao` points at one exact spot: `DC-12.2` is the second `nguon` row of DC-12. `so_cho` is the quantity stated on the result sheet, compared with the number of places counted. `kiem` is the result of comparing the number with the drawing: `dung` (correct), `lech` (mismatch) or `chua` (not checked). `ghi_chu` is one sentence about that number, such as which sheet it was compared with and by how much it differs; it appears on hover (`x_ghi_chu` in older files is still read) |
 | `bo_cuc` | `cua_so[{vai, ten, trang[]}], mui_ten[{tu, den, hai_chieu?}]` | the layout: which panes exist, their names and pages. `vai` is one of `ket_qua`, `mat_cat`, `mat_bang`, `chi_tiet`. `mui_ten` records how panes relate; the viewer does not draw arrows |
 | `ket_luan` | `doi_tuong, noi_dung, dua_tren[dan_chung]` | conclusion: the best explanation that accounts for all the stated facts |
 | `hanh_dong` | `doi_tuong, loai` (`ve` draw, `kiem` check, `hoi` ask, `ap` apply)`, noi_dung` | decision: applying that explanation to the work at hand. The viewer labels it "Decision" ("Quyết định"); the table keeps its old name so that older files still open |
@@ -76,7 +76,11 @@ A `?` marks an optional field.
 - The quantity on the result sheet differs from the number of places counted on the plan.
 - Which conclusions are uncertain, how many objects share a piece of evidence, and whether a shitaji's containing regions match its sections.
 - Unexplained facts: evidence linked to an object, not marked missing, that no `ket_luan` or `chi_tieu` row rests on. The object's conclusion then does not stand yet.
-- Which result numbers are uncertain (outlined in red): those whose evidence is missing or contradictory.
+- The fill of each number on the result sheet, and the count of each kind at the top of the Result pane:
+  - **Red:** `kiem` is `lech`, or `so_cho` differs from the places counted, or the evidence is missing or contradictory. `kiem` = `dung` does not hide missing or contradictory evidence.
+  - **Yellow, dashed outline:** `kiem` is `chua`, or holds an unknown value. Only the store can say this: missing evidence means uncertain (red), not unchecked.
+  - **Green:** everything else, meaning the evidence is complete. Without `kiem`, the page does not claim that the number was compared with the drawing.
+  - A number printed on the page but absent from `chi_tieu` is unknown to the page, so it is neither filled nor counted. List unchecked numbers in `chi_tieu` with `kiem` = `chua`.
 
 Drawing files always use four panes: result; plan; section (断面 and 断面詳細, stored in `mat_cat.chi_tiet`); shosai (平面詳細, other details, materials, surfaces). If a file has no `bo_cuc`, pages are sorted by `trang.loai`.
 

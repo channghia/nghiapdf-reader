@@ -20,7 +20,7 @@ Toạ độ: điểm PDF (1/72 inch), gốc dưới-trái, ô `o` = [x0, y0, x1,
 | `nguon` | `dan_chung, trang, o, doc` | chỗ đọc được trên bản vẽ; mâu thuẫn thì ghi từ hai dòng |
 | `noi` | `doi_tuong, dan_chung, muc` | bảng nối nhiều-nhiều; `muc` 1 đến 10 cho tấm, S1, S2 cho shitaji |
 | `ket_qua` | `doi_tuong, trang, o, mat_chinh?` | trang bản vẽ kết quả của từng đối tượng; `mat_chinh`: ô hình mặt chính của tấm, để tô phần nào theo mặt cắt nào |
-| `chi_tieu` | `id, doi_tuong, ten, gia_tri, trang, o, dua_tren[dan_chung], chi_vao?, so_cho?` | từng con số trên bản kết quả và dẫn chứng của nó; `chi_vao` chỉ đúng một chỗ, vd `DC-12.2` là dòng `nguon` thứ hai của DC-12; `so_cho`: số lượng ghi trên bản kết quả, để máy so với số chỗ đếm được |
+| `chi_tieu` | `id, doi_tuong, ten, gia_tri, trang, o, dua_tren[dan_chung], chi_vao?, so_cho?, kiem?, ghi_chu?` | từng con số trên bản kết quả và dẫn chứng của nó; `chi_vao` chỉ đúng một chỗ, vd `DC-12.2` là dòng `nguon` thứ hai của DC-12; `so_cho`: số lượng ghi trên bản kết quả, để máy so với số chỗ đếm được; `kiem`: kết quả so con số với bản vẽ, `dung` (đúng), `lech` (lệch) hoặc `chua` (chưa kiểm); `ghi_chu`: một câu cho con số đó, vd đã so với tờ nào, lệch bao nhiêu, hiện ra khi rê chuột (tệp cũ ghi ở `x_ghi_chu` vẫn đọc được) |
 | `bo_cuc` | `cua_so[{vai, ten, trang[]}], mui_ten[{tu, den, hai_chieu?}]` | tệp quyết định có mấy cửa sổ, tên gì, trang nào, `mui_ten` là quan hệ giữa các ô, chỉ để ghi, trang web không vẽ mũi tên; `vai`: ket_qua, mat_cat, mat_bang, chi_tiet |
 | `ket_luan` | `doi_tuong, noi_dung, dua_tren[dan_chung]` | lời giải tốt nhất giải thích được tất cả dữ kiện đã nêu |
 | `hanh_dong` | `doi_tuong, loai` (ve, kiem, hoi, ap)`, noi_dung` | quyết định: áp dụng lời giải để xử lý công việc cần làm (trên trang web hiện là "Quyết định"). Tên bảng giữ nguyên để tệp cũ vẫn mở được |
@@ -34,7 +34,11 @@ Toạ độ: điểm PDF (1/72 inch), gốc dưới-trái, ô `o` = [x0, y0, x1,
 - Kết luận nào chưa chắc; mỗi dẫn chứng có bao nhiêu đối tượng dùng; vùng chứa của shitaji có khớp mặt cắt không.
 
 - Dữ kiện chưa giải thích: dẫn chứng đã nối với đối tượng, không phải loại thiếu, mà chưa có dòng `ket_luan` hay `chi_tieu` nào dựa vào. Khi đó kết luận của đối tượng chưa đứng vững.
-- Con số kết quả nào chưa chắc (viền đỏ): khi dẫn chứng của nó thiếu hoặc mâu thuẫn.
+- Màu nền của từng con số trên bản kết quả, và số đếm từng loại ở đầu ô Kết quả:
+  - **Đỏ:** `kiem` ghi `lech`, hoặc `so_cho` khác số chỗ đếm được, hoặc dẫn chứng thiếu hay mâu thuẫn. `kiem` ghi `dung` cũng không che được dẫn chứng thiếu hay mâu thuẫn.
+  - **Vàng, viền nét đứt:** `kiem` ghi `chua`, hoặc ghi một giá trị lạ. Chỉ có khi kho ghi vậy: thiếu dẫn chứng là chưa chắc (đỏ), không phải chưa kiểm.
+  - **Xanh:** còn lại, tức là đủ dẫn chứng. Không ghi `kiem` thì trang web không khẳng định con số đã được so với bản vẽ.
+  - Con số in trên trang mà không có trong `chi_tieu` thì trang web không biết, nên không tô và không đếm. Số chưa kiểm vẫn phải ghi vào `chi_tieu` với `kiem` là `chua`.
 
 Bố cục: 4 ô cho mọi tệp bản vẽ. Kết quả; Mặt bằng; Mặt cắt (断面 và 断面詳細, ghi ở `mat_cat.chi_tiet`); Shosai (平面詳細 và các shosai khác, vật liệu, bề mặt). Tệp không ghi `bo_cuc` thì xếp theo `trang.loai`.
 
