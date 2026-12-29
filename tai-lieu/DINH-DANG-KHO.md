@@ -19,7 +19,7 @@ Toạ độ: điểm PDF (1/72 inch), gốc dưới-trái, ô `o` = [x0, y0, x1,
 | `dan_chung` | `id, ten, trang_thai` (co, thieu, mau_thuan)`, mat_cat?, ghi_chu?` | mỗi dẫn chứng ghi một lần |
 | `nguon` | `dan_chung, trang, o, doc` | chỗ đọc được trên bản vẽ; mâu thuẫn thì ghi từ hai dòng |
 | `noi` | `doi_tuong, dan_chung, muc` | bảng nối nhiều-nhiều; `muc` 1 đến 10 cho tấm, S1, S2 cho shitaji |
-| `ket_qua` | `doi_tuong, trang, o, mat_chinh?` | trang bản vẽ kết quả của từng đối tượng; `mat_chinh`: ô hình mặt chính của tấm, để tô phần nào theo mặt cắt nào |
+| `ket_qua` | `doi_tuong, trang, o, mat_chinh?` | trang bản vẽ kết quả của từng đối tượng, mỗi đối tượng trên mỗi trang một dòng; `o`: phần của đối tượng đó trên trang; `mat_chinh`: ô hình mặt chính của tấm, để tô phần nào theo mặt cắt nào |
 | `chi_tieu` | `id, doi_tuong, ten, gia_tri, trang, o, dua_tren[dan_chung], chi_vao?, so_cho?, kiem?, ghi_chu?` | từng con số trên bản kết quả và dẫn chứng của nó; `chi_vao` chỉ đúng một chỗ, vd `DC-12.2` là dòng `nguon` thứ hai của DC-12; `so_cho`: số lượng ghi trên bản kết quả, để máy so với số chỗ đếm được; `kiem`: kết quả so con số với bản vẽ, `dung` (đúng), `lech` (lệch) hoặc `chua` (chưa kiểm); `ghi_chu`: một câu cho con số đó, vd đã so với tờ nào, lệch bao nhiêu, hiện ra khi rê chuột (tệp cũ ghi ở `x_ghi_chu` vẫn đọc được) |
 | `bo_cuc` | `cua_so[{vai, ten, trang[]}], mui_ten[{tu, den, hai_chieu?}]` | tệp quyết định có mấy cửa sổ, tên gì, trang nào, `mui_ten` là quan hệ giữa các ô, chỉ để ghi, trang web không vẽ mũi tên; `vai`: ket_qua, mat_cat, mat_bang, chi_tiet |
 | `ket_luan` | `doi_tuong, noi_dung, dua_tren[dan_chung]` | lời giải tốt nhất giải thích được tất cả dữ kiện đã nêu |
@@ -41,6 +41,19 @@ Toạ độ: điểm PDF (1/72 inch), gốc dưới-trái, ô `o` = [x0, y0, x1,
   - Con số in trên trang mà không có trong `chi_tieu` thì trang web không biết, nên không tô và không đếm. Số chưa kiểm vẫn phải ghi vào `chi_tieu` với `kiem` là `chua`.
 
 Bố cục: 4 ô cho mọi tệp bản vẽ. Kết quả; Mặt bằng; Mặt cắt (断面 và 断面詳細, ghi ở `mat_cat.chi_tiet`); Shosai (平面詳細 và các shosai khác, vật liệu, bề mặt). Tệp không ghi `bo_cuc` thì xếp theo `trang.loai`.
+
+## Hai kiểu trang kết quả
+
+Người làm tệp phải đưa mọi trang kết quả về một trong hai kiểu. Một tệp dùng được cả hai, miễn là ở những trang khác nhau.
+
+1. **Một trang nhiều kết quả:** mỗi đối tượng trên trang có một dòng `ket_qua` cùng số `trang`, `o` là phần riêng của nó. Lăn chuột thì sang đối tượng kế theo thứ tự Danh mục, trang đứng yên và phần của đối tượng đang xem được tô nhạt.
+2. **Một kết quả nhiều trang:** mỗi trang của đối tượng có một dòng `ket_qua`, các trang đó không chung với đối tượng khác. Lăn chuột thì đi hết các trang của nó rồi mới sang đối tượng kế.
+
+Mỗi đối tượng một trang thì theo cả hai kiểu. Trang web báo ở đầu trang khi tệp làm sai, nhưng vẫn cho xem và lăn qua đủ mọi trang:
+
+- trang kết quả không có dòng `ket_qua` nào
+- đối tượng có con số (`chi_tieu`) trên một trang mà thiếu dòng `ket_qua` ở trang đó
+- trang trộn hai kiểu: một kết quả dài nhiều trang lại dùng chung trang với đối tượng khác
 
 ## Dấu vân trang
 `bam(rộng x cao | chữ trên trang)`: chữ lấy bằng PDF.js `getTextContent`, chuẩn hoá NFKC, bỏ khoảng trắng, băm cyrb53 (hàm `vanTrang` trong app.js). Chỉ bắt được thay đổi về chữ, cỡ trang và thứ tự trang; nét vẽ đổi mà chữ giữ nguyên thì không bắt được.

@@ -416,6 +416,8 @@ function tenO(c, T, gh, lq, trang) {
 const BUT = { dung: ['#c4f0d2', '#23935a', []], lech: ['#ffc9c4', DO, []], chua: ['#fff09a', VANG, [5, 3]] };
 export function veKetQua(c, T, gh, x, kq, chon, trang, cho = -1) {
   const lq = lienQuan(x, chon, cho); if (!kq.trangThai.has(lq.id)) return;
+  // Trang có nhiều kết quả: tô nhạt phần của đối tượng đang xem, chừa các con số ra để màu trạng thái của chúng giữ nguyên.
+  const cung = (x.k.ket_qua || []).filter(q => q.trang === trang), nay = cung.filter(q => q.doi_tuong === lq.id && q.o).map(q => q.o); if (nay.length && !cung.some(q => q.doi_tuong !== lq.id && String(q.o) === String(nay[0])) && cung.some(q => q.doi_tuong !== lq.id)) { c.save(); chua(c, T, gh, x.chiTieu(lq.id).filter(q => q.trang === trang).map(q => q.o)); toBut(c, T, nay, BUT_PHU); c.restore(); }
   // tấm có nhiều mặt cắt: tô từng phần của tấm theo màu mặt cắt của nó
   const K = x.kqua(lq.id), p = lq.dang || (lq.cho.length === 1 ? lq.cho[0] : null);
   if (lq.loai === 'tam' && p && K?.mat_chinh && K.trang === trang) { const ph = phanTam(kq, p), [u, d, v, t] = K.mat_chinh; if (lq.dang || ph.length > 1 || ph[0]?.mc.length > 1) for (const q of ph) { const tot = q.mc.length === 1, mau = tot ? mauMc(x.mau(q.mc[0])) : DO, o = [u + (v - u) * q.a, d, u + (v - u) * q.b, t], mo_ = lq.loc && !q.mc.includes(lq.loc), [X, Y] = T(o[0], o[3]), [U, V] = T(o[2], o[1]); toBut(c, T, [o], mo(mau, mo_ ? .08 : .3)); nhan(c, (X + U) / 2, Y + 16, tot ? (U - X < 62 ? q.mc[0] : catMc(q.mc[0])) : q.mc.length ? q.mc.join(HAY()) + '?' : chuaCat(), mo_ ? '#8b959d' : mau, gh); } }
@@ -465,6 +467,27 @@ export function trangLienQuan(x, chon, cho, w) {
   const cat = lq.mc.map(m => x.mc.get(m)).flatMap(m => [m, ...(m.chi_tiet || [])]).map(m => m.trang), cs = lq.loc ? lq.cho.filter(p => p.mc.includes(lq.loc)) : lq.cho; if (w === 'mc' && lq.loc) return cuaW(cat);
   return cuaW([...cat, ...cs.map(p => p.trang), ...(x.dt.get(id)?.aiban || []).map(a => a.trang), ...x.k.noi.filter(n => n.doi_tuong === id).flatMap(n => x.nguon(n.dan_chung).map(q => q.trang))]);
 }
+// Thứ tự lăn ở ô Kết quả: từng đối tượng theo đúng thứ tự Danh mục, mỗi đối tượng đi hết các trang của nó.
+// Vì vậy hai kiểu tệp dùng chung một luật: một trang có nhiều kết quả thì mỗi bước sang đối tượng kế mà trang đứng yên; một kết quả dài nhiều trang thì đi hết trang rồi mới sang.
+// Trang kết quả chưa ghi của đối tượng nào vẫn có một bước riêng (id rỗng), đặt sau trang đứng ngay trước nó, để không trang nào bị bỏ qua.
+export function buocKq(x) {
+  const tr = [...(x.cua('ket_qua')?.trang || [])].sort((a, b) => a - b), co = new Set(tr), cua = new Map(), thay = new Set(); for (const q of [...(x.k.ket_qua || []), ...(x.k.chi_tieu || [])]) if (co.has(q.trang) && x.dt.has(q.doi_tuong)) { if (!cua.has(q.doi_tuong)) cua.set(q.doi_tuong, new Set()); cua.get(q.doi_tuong).add(q.trang); thay.add(q.trang); }
+  const ds = [...new Set([...x.tam, ...(x.k.nhom || []).flatMap(g => x.y.filter(d => d.nhom === g.ma)), ...x.shitaji, ...x.k.doi_tuong].map(d => d.id))], buoc = ds.filter(id => cua.has(id)).flatMap(id => [...cua.get(id)].sort((a, b) => a - b).map(trang => ({ id, trang })));
+  for (const t of tr) if (!thay.has(t)) { let i = -1; buoc.forEach((b, j) => { if (b.trang < t && (i < 0 || b.trang >= buoc[i].trang)) i = j; }); buoc.splice(i + 1, 0, { id: '', trang: t }); }
+  return { ds, buoc, dt: ds.filter(id => cua.has(id)) };
+}
+// Tệp phải theo một trong hai kiểu. Báo ba chỗ sai: trang kết quả không có dòng ket_qua nào; đối tượng có con số trên trang mà thiếu dòng ket_qua ở trang đó; và trang trộn hai kiểu (một kết quả dài nhiều trang lại dùng chung trang với đối tượng khác).
+export function loiTrangKq(x) {
+  const tr = new Set(x.cua('ket_qua')?.trang || []), theo = new Map(), so = new Map(); for (const q of x.k.ket_qua || []) if (tr.has(q.trang) && x.dt.has(q.doi_tuong)) { for (const [m, a, b] of [[theo, q.trang, q.doi_tuong], [so, q.doi_tuong, q.trang]]) { if (!m.has(a)) m.set(a, new Set()); m.get(a).add(b); } }
+  const thieu = new Set((x.k.chi_tieu || []).filter(q => theo.has(q.trang) && x.dt.has(q.doi_tuong) && !theo.get(q.trang).has(q.doi_tuong)).map(q => q.doi_tuong));
+  return { thieu: [...thieu], chuaGhi: [...tr].filter(t => !theo.has(t)).sort((a, b) => a - b), tron: [...theo].filter(([, ds]) => ds.size > 1 && [...ds].some(id => so.get(id).size > 1)).map(([t]) => t).sort((a, b) => a - b) };
+}
+// '6, 8–12 và 3 trang khác'
+export function chuTrang(ds, toiDa = 6) { const g = []; for (const t of ds) { const c = g.at(-1); if (c && t === c[1] + 1) c[1] = t; else g.push([t, t]); } const con = g.slice(toiDa).reduce((n, [a, b]) => n + b - a + 1, 0); return g.slice(0, toiDa).map(([a, b]) => a === b ? a : `${a}–${b}`).join(', ') + (con ? L(` và ${con} trang khác`, ` and ${con} more`) : ''); }
+export function chuLoiKq(x) {
+  const { chuaGhi, thieu, tron } = loiTrangKq(x), nhieu = ds => ds.length > 1; if (!chuaGhi.length && !thieu.length && !tron.length) return ''; const con = thieu.length - 6, ten = thieu.slice(0, 6).join(', ') + (con > 0 ? L(` và ${con} đối tượng khác`, ` and ${con} more`) : '');
+  return L('Ô Kết quả, người làm tệp cần sửa.', 'Result pane: the file needs fixing by its maker.') + (chuaGhi.length ? ' ' + L(`Chưa ghi là kết quả của đối tượng nào: trang ${chuTrang(chuaGhi)}.`, `Not recorded as the result of any object: page${nhieu(chuaGhi) ? 's' : ''} ${chuTrang(chuaGhi)}.`) : '') + (thieu.length ? ' ' + L(`Có con số nhưng thiếu dòng kết quả: ${ten}.`, `Has numbers but no result entry: ${ten}.`) : '') + (tron.length ? ' ' + L(`Trộn hai kiểu, một kết quả dài nhiều trang lại chung trang với đối tượng khác: trang ${chuTrang(tron)}.`, `Two kinds mixed, a result spanning several pages shares a page with another object: page${nhieu(tron) ? 's' : ''} ${chuTrang(tron)}.`) : '');
+}
 export function dichDen(x, kq, chon, cho = -1, trangMb = 0) {
   const lq = lienQuan(x, chon, cho), r = { mb: null, mc: null, sh: null, dan: lq.dan, vang: null };
   const doan = (t, a, b, p) => { const h = hopDa(dai(x.tuyen.get(t), a, b, 60, 60).da); return { trang: x.tuyen.get(t).trang, o: [h[0] - p, h[1] - p, h[2] + p, h[3] + p] }; };
@@ -478,7 +501,7 @@ export function dichDen(x, kq, chon, cho = -1, trangMb = 0) {
   if (lq.ct) { const q = x.mc.get(lq.loc).chi_tiet[lq.ct]; r.mc = { trang: q.trang, o: q.o }; }
   const ds = x.shosaiO(lq.id), soSh = ds.length;
   if (!r.sh && soSh) { const n = ds.filter(q => q.trang === ds[0].trang), o = hopChung(n.map(q => q.o)); r.sh = { trang: n[0].trang, o: [o[0] - 15, o[1] - 15, o[2] + 15, o[3] + 15] }; }
-  const kqua = x.kqua(lq.id); if (kqua) r.kq = { trang: kqua.trang, o: kqua.o };
+  const kqua = x.kqua(lq.id) || (lq.loai !== 'mc' && x.dt.has(lq.id) && x.chiTieu(lq.id).filter(q => cuaCua(x, q.trang) === 'kq').sort((a, b) => a.trang - b.trang)[0]); if (kqua) r.kq = { trang: kqua.trang };       // thiếu dòng ket_qua thì theo trang có con số của nó
   if (lq.loai === 'y') { const dem = (w, t, en) => { const n = new Set(lq.moi.filter(q => cuaCua(x, q.trang) === w).map(q => q.dan_chung)).size; return n ? L(`${n} ${t}`, soIt(n, en)) : ''; }; return { ...r, ten: { mb: L('Câu hỏi ', 'Question ') + lq.id, mc: dem('mc', 'hình', 'figure'), sh: dem('sh', 'trích dẫn', 'quote') }, xau: { sh: false, mc: false, mb: false } }; }
   if (lq.co && !lq.mc.length) r.vang = 'mc'; else if (lq.co && !lq.vung.size) r.vang = 'mb';
   const tt2 = lq.loai === 'tam' ? kq.trangThai.get(lq.id).muc[2].tt : 'co', hai = tt2 === 'mau_thuan' && lq.mc.length > 1, soTr = new Set(lq.cho.map(p => p.trang)).size, trangSo = n => n > 1 ? L(`, ${n} trang`, `, ${n} pages`) : '', dem = (vi, en) => L(`${lq.cho.length} ${vi}`, soIt(lq.cho.length, en)) + trangSo(soTr), mc = lq.mc.length ? L('Cắt ', lq.mc.length > 1 && !hai ? 'Sections ' : 'Section ') + lq.mc.join(hai ? HAY() : ', ') + (hai ? '?' : '') + (!lq.dang && tt2 === 'thieu' && lq.cho.some(p => !p.mc.length) ? L(`, chỗ ${kq.trangThai.get(lq.id).choSot.join(', ')} chưa có`, `, none for place ${kq.trangThai.get(lq.id).choSot.join(', ')}`) : '') + trangSo(new Set(lq.mc.map(m => x.mc.get(m).trang)).size) : chuaCat();
@@ -601,8 +624,13 @@ export class Khung {
     this.roi?.(); this.toi = so; const doc = this.doc, luot = this.luot = (this.luot || 0) + 1, n = await this.nenTrang(so); if (doc !== this.doc || luot !== this.luot) return;
     const cung = this.trang === so; this.trang = so; this.n = n; this.boNet(); const cu = this.dich; this.dich = [0, 0, n.W, n.H]; this.dau = o || this.dich; if (cung && cu && this.w && o) { const [a, b] = this.T(o[0], o[3]), [c, d] = this.T(o[2], o[1]); if (a >= 0 && b >= 0 && c <= this.w && d <= this.h) return this.vlai(); } this.nhay(this.dich, em && cung);
   }
-  nhay(o, em) {
-    if (!this.w) return; const k = Math.min(this.w / (o[2] - o[0]), this.h / (o[3] - o[1]), 6), d = { x: (o[0] + o[2]) / 2, y: (o[1] + o[3]) / 2, k };
+  // Cùng trang, sang chỗ khác: giữ độ phóng to. Chỗ mới đang thấy trọn thì đứng yên; không thì dời sang, đang nhìn góc nào của chỗ cũ thì tới đúng góc đó của chỗ mới.
+  giu(o, cu) {
+    this.roi?.(); if (!o || !this.w) return this.vlai(); const [a, b] = this.T(o[0], o[3]), [c, d] = this.T(o[2], o[1]); if (a >= -1 && b >= -1 && c <= this.w + 1 && d <= this.h + 1) return this.vlai();
+    const { x, y, k } = this.v, g = q => [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2], [u, v] = g(o), [p, q] = cu && trongO(x, y, cu) ? g(cu) : [x, y]; this.dau = o; this.nhay([u + x - p, v + y - q, u + x - p, v + y - q], true, k);
+  }
+  nhay(o, em, k = Math.min(this.w / (o[2] - o[0]), this.h / (o[3] - o[1]), 6)) {
+    if (!this.w) return; const d = { x: (o[0] + o[2]) / 2, y: (o[1] + o[3]) / 2, k };
     if (!em || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { this.v = d; return this.vlai(); }
     let t0; const a = { ...this.v }, l = this.nhip = {}; const buoc = t => { if (l !== this.nhip) return; t0 ??= t; const u = Math.min(1, Math.max(0, (t - t0) / 260)), q = 1 - (1 - u) ** 3; this.v = { x: a.x + (d.x - a.x) * q, y: a.y + (d.y - a.y) * q, k: a.k * (d.k / a.k) ** q }; this.vlai(); if (u < 1) this.cs.requestAnimationFrame(buoc); }; this.cs.requestAnimationFrame(buoc);
   }
@@ -658,7 +686,7 @@ export async function khoiDong(cauHinh = {}) {
   // Bấm trúng cái gì chọn cái đó, bấm chỗ trống thì phóng to ô. Đang xem một đối tượng thì ba ô dẫn chứng không tự đổi sang đối tượng khác: chỉ hiện nút "Mở tấm này" cạnh chỗ bấm.
   const bamKhung = w => (x, y, tr, thu, p, hien) => {
     const l = linkTai(cua[w].n, x, y); if (!S.x) { if (thu) return l; if (l) moLink(w, l); return l; } const t = trung(S.x, S.kq, tr, x, y); if (thu) return t || l; anMo();
-    if (l && !nhanThang(t, l, tr, x, y)) { moLink(w, l, p); return l; } if (!t && !hien) { moLon(w); return t; } const lan = ++luotBam, xong = t && bamVat(w, t, x, y, tr, p); if (l) Promise.resolve(xong).then(() => { if (lan === luotBam && cua[w].toi === tr && !dangMo(l.trang) && cuaTrang_(S.x, l.trang) !== t) hienLink(w, l, p); }); return t;
+    if (l && !nhanThang(t, l, tr, x, y)) { moLink(w, l, p); return l; } if (!t && !hien) { moLon(w); return t; } const lan = ++luotBam, xong = t && bamVat(w, t, x, y, tr, p); if (l) Promise.resolve(xong).then(() => { if (lan === luotBam && cua[w].toi === tr && !dangMo(l.trang) && !chuTrangKq(S.x, l.trang).includes(t)) hienLink(w, l, p); }); return t;
   };
   // Link nằm trên một nhãn (tấm, shitaji, ký hiệu cắt, câu hỏi) hay một con số: nhãn và con số thắng, trừ khi link nhỏ hơn hẳn. Link vẫn mở được bằng nút "Mở trang ..." cạnh chỗ bấm. Link nằm trong một hình lớn thì link thắng.
   let luotBam = 0; const dangMo = so => { const d = S.x && cuaCua(S.x, so); return !!d && cua[d].toi === so; };
@@ -679,9 +707,11 @@ export async function khoiDong(cauHinh = {}) {
   const vang = w => w === 'sh' ? null : $('vang-' + w);       // dòng báo đỏ của ô; ô Shosai không có
   const lk = {};       // ô nào đang xem trang do link mở: { trang, dich, truoc: những chỗ đã xem trước đó }
   const quaLink = w => lk[w]?.trang === cua[w].toi ? lk[w] : null;
-  const cuaTrang_ = (x, so) => { const goc = S.chon.split('#')[0], ds = [...(x.k.ket_qua || []), ...(x.k.chi_tieu || [])].filter(q => q.trang === so && x.dt.has(q.doi_tuong)).map(q => `${x.dt.get(q.doi_tuong).loai}:${q.doi_tuong}`); return ds.includes(goc) ? goc : ds[0] || ''; };
+  // Trang so là kết quả của những đối tượng nào; link nên hiểu là của ai: đúng vùng link chỉ tới, rồi đối tượng đang xem, rồi cái đầu tiên.
+  const chuTrangKq = (x, so) => [...(x.k.ket_qua || []), ...(x.k.chi_tieu || [])].filter(q => q.trang === so && x.dt.has(q.doi_tuong)).map(q => `${x.dt.get(q.doi_tuong).loai}:${q.doi_tuong}`);
+  const cuaTrang_ = (x, so, dich) => { const goc = S.chon.split('#')[0], q = dich && (x.k.ket_qua || []).find(q => q.trang === so && q.o && x.dt.has(q.doi_tuong) && trongO((dich[0] + dich[2]) / 2, (dich[1] + dich[3]) / 2, q.o)), ds = chuTrangKq(x, so); return q ? `${x.dt.get(q.doi_tuong).loai}:${q.doi_tuong}` : ds.includes(goc) ? goc : ds[0] || ''; };
   async function moLink(w, l, p) {
-    const x = S.x, so = l.trang, d = x && cuaCua(x, so) || w, k = cua[d], c = d === 'kq' && x ? cuaTrang_(x, so) : '', goc = S.chon.split('#')[0];
+    const x = S.x, so = l.trang, d = x && cuaCua(x, so) || w, k = cua[d], c = d === 'kq' && x ? cuaTrang_(x, so, l.dich) : '', goc = S.chon.split('#')[0];
     if (c && c !== goc) { if (S.kq.trangThai.has(tach(goc)[1]) && !goc.startsWith('mc:')) hienMo(w, c, -1, p, so); else await chon(c, undefined, undefined, -1, 0, so); return false; }
     const cu = quaLink(d), yen = k.toi === so && d !== w; lk[d] = { trang: so, dich: l.dich, truoc: [...(cu?.truoc || []), { trang: k.toi, v: { ...k.v }, dich: cu?.dich, link: !!cu, vang: vang(d)?.hidden }] };
     if (S.lon && S.lon !== d && !(ngoai && d === 'kq')) { S.lon = ''; veCo(); } if (vang(d)) vang(d).hidden = true; if (yen) k.vlai(); else await k.den(so); if (k.toi === so) { theTrang(); if (x) veVi(); } return true;
@@ -715,17 +745,27 @@ export async function khoiDong(cauHinh = {}) {
   const sh = new Khung($('cv-sh'), (c, T, g, t) => { veDich('sh', c, T); if (!S.x) return; const [h, i] = chonVe('sh'); veTrangKhac(c, T, g, S.x, S.kq, h, t, i); }, bamKhung('sh'));
   const cacKhung = [mb, mc, sh, kq_], cua = { kq: kq_, mb, mc, sh }; for (const [w, k] of Object.entries(cua)) { k.re = reKhung(w); k.roi = () => { $('ghi-' + w).hidden = $('mo-' + w).hidden = $('lk-' + w).hidden = true; }; }
   const trangCua = w => [...Array(S.doc?.numPages || 0)].map((_, i) => i + 1).filter(i => !S.x || cuaCua(S.x, i) === w);
-  // Lật trang trong một ô: đang chọn gì thì chỉ đi trong các trang của nó, chưa chọn gì thì đi mọi trang. Riêng ô Kết quả lật hết các trang của mình rồi sang đối tượng kế, các ô dẫn chứng đổi theo.
+  // Lật trang trong một ô: đang chọn gì thì chỉ đi trong các trang của nó, chưa chọn gì thì đi mọi trang. Riêng ô Kết quả đi theo buocKq, các ô dẫn chứng đổi theo.
   const trangLat = w => { const ds = w !== 'kq' && S.x && S.chon ? trangLienQuan(S.x, S.chon, S.cho, w) : null; return !ds ? trangCua(w) : ds.length ? ds : [cua[w].toi]; };
   // Đang ở một trang do link mở, ngoài các trang của đối tượng: lăn hay lật thì về lại các trang của nó.
   const trangKe = (w, h) => { const ds = trangLat(w), i = ds.indexOf(cua[w].toi); return i < 0 ? ds[h > 0 ? 0 : ds.length - 1] : ds[i + h]; };
+  // Ô Kết quả đang ở bước nào. Đối tượng đang chọn không có trang kết quả thì tính từ chỗ của nó trong Danh mục.
+  function buocKe(h) {
+    const { ds, buoc } = buocKq(S.x), id = tach(S.chon)[1], co = S.kq.trangThai.has(id) && !S.chon.startsWith('mc:'), t = co && !$('vang-kq').hidden ? 0 : kq_.toi; let i = co ? buoc.findIndex(b => b.id === id && b.trang === t) : -1; if (i < 0) i = buoc.findIndex(b => !b.id && b.trang === t);
+    if (i < 0 && co && buoc.some(b => b.id === id)) return h > 0 ? buoc.find(b => b.id === id) : buoc.filter(b => b.id === id).at(-1);       // đang xem một trang khác qua link: về lại trang của nó
+    if (i < 0 && co) { const v = ds.indexOf(id); let truoc = -1; buoc.forEach((b, j) => { if (b.id && ds.indexOf(b.id) < v) truoc = j; }); return buoc[h > 0 ? truoc + 1 : truoc]; }
+    if (i < 0) i = buoc.findIndex(b => b.trang === t); return buoc[i + h];
+  }
   async function lat(w, h, thu) {
+    if (w === 'kq' && S.x) {
+      const b = buocKe(h); if (thu || !b) return !!b; const goc = S.chon.split('#')[0], c = b.id && `${S.x.dt.get(b.id).loai}:${b.id}`; if (c && c !== goc) return chon(c, undefined, undefined, -1, 0, b.trang);
+      delete lk.kq; $('vang-kq').hidden = true; await kq_.den(b.trang); theTrang(); return veVi();
+    }
     const so = trangKe(w, h); if (thu || !so) return !!so; delete lk[w]; const { x, kq } = S, goc = S.chon.split('#')[0];
-    if (w === 'kq') { const q = x?.k.ket_qua?.find(q => q.trang === so), c = q && `${x.dt.get(q.doi_tuong).loai}:${q.doi_tuong}`; if (c && c !== goc) { kq_.toi = so; return chon(c, undefined, undefined, -1, 0, so); } }
     let o; if (x && goc) { if (w === 'mb') { const d = dichDen(x, kq, goc, -1, so).mb; if (d.trang === so && x.cho(...tach(goc)).length) o = d.o; } else { const ms = lienQuan(x, goc).mc.map(m => x.mc.get(m)).flatMap(m => [m, ...(m.chi_tiet || [])]).filter(m => m.trang === so); if (w === 'mc' && ms.length) o = hopChung(ms.map(m => m.o)); } if (w === 'mb' || w === 'mc') $('vang-' + w).hidden = true; }
     await cua[w].den(so, o); theTrang(); if (x) veVi();
   }
-  for (const [w, k] of Object.entries(cua)) k.lat = (h, thu) => { if (!thu) { lat(w, h); return true; } return !!trangKe(w, h); };
+  for (const [w, k] of Object.entries(cua)) k.lat = (h, thu) => { if (!thu) { lat(w, h); return true; } return w === 'kq' && S.x ? !!buocKe(h) : !!trangKe(w, h); };
   // Bình thường các ô chia đều. Nút Phóng to, hay bấm vào chỗ trống của ô: ô đó chiếm trọn cửa sổ của nó, bấm lần nữa thì thu về.
   // Cửa sổ rời của Kết quả có trạng thái riêng.
   const dangLon = w => ngoai && w === 'kq' ? S.lonRoi : S.lon === w;
@@ -757,31 +797,34 @@ export async function khoiDong(cauHinh = {}) {
     const n = $('dem-so'), { x, kq } = S; n.hidden = !x?.k.chi_tieu?.length; if (n.hidden) return; const id = tach(S.chon)[1], co = kq.trangThai.has(id) && !S.chon.startsWith('mc:'), d = co ? demSo(x, kq, x.chiTieu(id)) : kq.demSo ??= demSo(x, kq, x.k.chi_tieu);
     n.innerHTML = `<b>${co ? e(id) : L('Cả tệp', 'Whole file')}</b>` + [['dung', L('Chắc', 'Certain')], ['lech', L('Lệch, chưa chắc', 'Mismatch, uncertain')], ['chua', L('Chưa kiểm', 'Not checked')]].map(([m, t]) => `<span class="tag ${LOP_SO[m]}">${t}: ${d[m]}</span>`).join('');
   }
+  // ô Kết quả đang ở trang chưa ghi của đối tượng nào
+  const trangLe = () => !!S.x && !!S.chon && kq_.toi > 0 && buocKq(S.x).buoc.some(b => !b.id && b.trang === kq_.toi);
   function theTrang() {       // hộp chọn trang trên tiêu đề cửa sổ
     veDemSo(); tenPhu();
     for (const [w, k] of Object.entries(cua)) { const tu = quaLink(w), nutVe = tu ? `<button type="button" data-ve="${w}">${L('Quay lại', 'Back')}</button>` : ''; $('w-' + w).classList.toggle('tu-link', !!tu); const ds = trangCua(w); $('trang-' + w).innerHTML = ds.map(i => `<option value="${i}"${i === k.trang ? ' selected' : ''}>${L('Trang', 'Page')} ${i}${S.x ? ': ' + e(S.x.D(S.x.trang.get(i)?.ten) || '') : ''}${w === 'mb' && soCho(i) ? ` (${L(soCho(i) + ' chỗ', soIt(soCho(i), 'place'))})` : ''}</option>`).join(''); $('trang-' + w).hidden = ds.length < 2 || !!(S.x && S.chon);
-      const cua_ = S.x && S.chon ? (w === 'kq' ? trangLienQuan(S.x, S.chon, S.cho, w) : trangLat(w)) : [], d = $('dem-' + w), i = cua_.indexOf(k.toi); d.hidden = !tu && (!cua_.length || i < 0); if (d.hidden) continue; if (!cua_.length || i < 0) { d.innerHTML = ($('trang-' + w).hidden ? `<b>${L('Trang', 'Page')} ${k.toi}</b>` : '') + nutVe; continue; }
+      const cua_ = S.x && S.chon ? (w === 'kq' ? trangLienQuan(S.x, S.chon, S.cho, w) : trangLat(w)) : [], d = $('dem-' + w), i = cua_.indexOf(k.toi), le = w === 'kq' && trangLe(); d.hidden = !tu && !le && (!cua_.length || i < 0); if (d.hidden) continue; if (!cua_.length || i < 0) { d.innerHTML = ($('trang-' + w).hidden ? `<b>${L('Trang', 'Page')} ${k.toi}</b>` : '') + (le && !tu ? `<button type="button" data-lat="kq:-1" aria-label="${L('Trang trước', 'Previous page')}"${buocKe(-1) ? '' : ' disabled'}>‹</button><button type="button" data-lat="kq:1" aria-label="${L('Trang sau', 'Next page')}"${buocKe(1) ? '' : ' disabled'}>›</button>` : '') + nutVe; continue; }
       let chu = `${L('Trang', 'Page')} ${i + 1}/${cua_.length}`, lui = i > 0, toi = i < cua_.length - 1;
-      if (w === 'kq') { const dt = [...new Set([...S.x.k.ket_qua].sort((a, b) => a.trang - b.trang).map(q => q.doi_tuong))]; chu = `${dt.indexOf(tach(S.chon)[1]) + 1}/${dt.length}${cua_.length > 1 ? L(', trang ', ', page ') + (i + 1) + '/' + cua_.length : ''}`; lui = ds.indexOf(k.toi) > 0; toi = ds.indexOf(k.toi) < ds.length - 1; }       // ô Kết quả: kết luận thứ mấy trên tổng số
+      if (w === 'kq') { const { dt } = buocKq(S.x); chu = `${dt.indexOf(tach(S.chon)[1]) + 1}/${dt.length}${cua_.length > 1 ? L(', trang ', ', page ') + (i + 1) + '/' + cua_.length : ''}`; lui = !!buocKe(-1); toi = !!buocKe(1); }       // ô Kết quả: kết luận thứ mấy trên tổng số, theo thứ tự Danh mục
       const t = w === 'kq' ? L('Kết luận', 'conclusion') : L('Trang', 'page'), truoc = L(t + ' trước', 'Previous ' + t), sau = L(t + ' sau', 'Next ' + t); d.innerHTML = lui || toi ? `<button type="button" data-lat="${w}:-1" aria-label="${truoc}"${lui ? '' : ' disabled'}>‹</button><b>${chu}</b><button type="button" data-lat="${w}:1" aria-label="${sau}"${toi ? '' : ' disabled'}>›</button>` : `<b>${chu}</b>`; d.innerHTML += nutVe; }
   }
   // c: đối tượng; muc: mục dẫn chứng đang mở; dc: dẫn chứng đang chỉ trên bản vẽ. Không truyền muc thì tự mở chỗ yếu nhất.
   const veDanhMuc = () => { $('nd').innerHTML = !S.x ? (S.doc ? `<h2>${L('Không có kho', 'No store')}</h2><p>${L('Tệp này không có đối tượng hay dẫn chứng để hiện.', 'This file has no objects or evidence to show.')}</p>` : '') : danhMucHtml(S.x, S.kq, S.chon, S.muc, S.cho, S.thu); };
   // Chữ cạnh tên ô. Ô đang xem trang do link mở thì ghi tên trang đó, vì chữ cũ nói về trang khác.
   let phuCu = null; const tenPhu = (d = phuCu) => {
-    if (!S.x || !d) return; phuCu = d; for (const w of ['mc', 'mb', 'sh', 'kq']) { const q = quaLink(w), n = $('ten-' + w); n.textContent = q ? L('Từ link', 'From link') + (S.x.trang.get(q.trang)?.ten ? ': ' + S.x.D(S.x.trang.get(q.trang).ten) : '') : w === 'kq' ? (d.kq ? tach(S.chon)[1] : '') : d.ten[w] === L('Vị trí', 'Position') ? '' : d.ten[w]; if (w !== 'kq') n.classList.toggle('chu-do', !q && d.xau[w]); }
+    if (!S.x || !d) return; phuCu = d; for (const w of ['mc', 'mb', 'sh', 'kq']) { const q = quaLink(w), n = $('ten-' + w); n.textContent = q ? L('Từ link', 'From link') + (S.x.trang.get(q.trang)?.ten ? ': ' + S.x.D(S.x.trang.get(q.trang).ten) : '') : w === 'kq' ? (trangLe() ? L('Chưa ghi của đối tượng nào', 'No object recorded') : d.kq ? tach(S.chon)[1] : '') : d.ten[w] === L('Vị trí', 'Position') ? '' : d.ten[w]; if (w !== 'kq') n.classList.toggle('chu-do', !q && d.xau[w]); }
   };
   async function chon(c, muc, dc, cho = -1, trangMb = 0, trangKq = 0) {
     if (cho >= 0) { muc ??= ''; dc ??= ''; }
-    const { x, kq } = S; if (!x) return; const goc = c.split('#')[0], doi = goc !== S.chon.split('#')[0];
+    const { x, kq } = S; if (!x) return; const truocDo = tach(S.chon)[1], goc = c.split('#')[0], doi = goc !== S.chon.split('#')[0];
     for (const w in lk) if (doi || w !== 'kq' || (trangKq && trangKq !== kq_.toi)) delete lk[w]; S.muc = String(muc ?? mucDau(x, kq, goc)); dc ??= muc ? dcDau(x, kq, goc, S.muc) : ''; S.chon = goc + (dc ? '#' + dc : ''); S.cho = cho; const c1 = S.chon, d = dichDen(x, kq, c1, cho, trangMb);
     if (doi) S.thu.gon = false; if (doi && goc) S.thu.nhom.delete(tach(goc)[0] === 'y' ? 'y-' + x.dt.get(tach(goc)[1]).nhom : tach(goc)[0]); veDanhMuc(); if (doi) $('nd').querySelector?.('.dt.chon')?.scrollIntoView({ block: 'nearest' });
     tenPhu(d); for (const w of ['mc', 'mb']) $('vang-' + w).hidden = d.vang !== w;
     if (dc) { const co = lienQuan(x, c1).o.map(o => cuaCua(x, o.trang)).filter(w => w && w !== 'kq'); if (co.length && S.lon && !co.includes(S.lon)) { S.lon = ''; veCo(); } }       // chỗ vừa bấm đang nhỏ hay đang bị che thì cho hiện ra
     // Ô Kết quả chỉ đổi khi sang đối tượng khác, hoặc khi được bảo tới đúng một trang (trangKq). Còn lại đứng yên: giữ trang, chỗ đang xem và độ phóng to, chỉ vẽ lại dấu.
-    const yen = !!d.kq && !doi && (!!quaLink('kq') || trangLienQuan(x, c1, cho, 'kq').includes(kq_.toi)) && (!trangKq || trangKq === kq_.toi); if (trangKq && d.kq) d.kq = { trang: trangKq };
+    const yen = !!d.kq && !doi && (!!quaLink('kq') || trangLienQuan(x, c1, cho, 'kq').includes(kq_.toi)) && (!trangKq || trangKq === kq_.toi); if (trangKq) d.kq = { trang: trangKq };
+    const oKq = i => d.kq && x.k.ket_qua?.find(q => q.doi_tuong === i && q.trang === d.kq.trang)?.o, cungTrang = !!d.kq && doi && kq_.trang === d.kq.trang && kq_.toi === d.kq.trang;       // sang đối tượng khác ngay trên trang này: giữ độ phóng to
     $('vang-kq').hidden = !!d.kq || !!quaLink('kq');
-    anMo(); if (yen) kq_.vlai(); await Promise.all([d.kq && !yen && kq_.den(d.kq.trang, d.kq.o), d.mb && mb.den(d.mb.trang, d.mb.o), x.cua('chi_tiet') && (d.sh ? sh.den(d.sh.trang, d.sh.o) : sh.den(x.cua('chi_tiet').trang[0])), d.mc ? mc.den(d.mc.trang, d.mc.o) : mc.den(x.k.mat_cat[0]?.trang || x.cua('mat_cat').trang[0])]);
+    anMo(); if (yen) kq_.vlai(); else if (cungTrang) kq_.giu(oKq(tach(goc)[1]), oKq(truocDo)); await Promise.all([d.kq && !yen && !cungTrang && kq_.den(d.kq.trang), d.mb && mb.den(d.mb.trang, d.mb.o), x.cua('chi_tiet') && (d.sh ? sh.den(d.sh.trang, d.sh.o) : sh.den(x.cua('chi_tiet').trang[0])), d.mc ? mc.den(d.mc.trang, d.mc.o) : mc.den(x.k.mat_cat[0]?.trang || x.cua('mat_cat').trang[0])]);
     if (S.chon !== c1 || S.cho !== cho) return; theTrang(); veVi();
   }
   // Bấm một con số trên bản vẽ kết quả: mọi chỗ chứng minh nó sáng lên cùng lúc.
@@ -799,7 +842,7 @@ export async function khoiDong(cauHinh = {}) {
     bao(''); await chon('');
     const so = await soVoiTrang(kho, doc), gay = lienKetGay(S.x), xau = so.lech.length || so.thua || gay.length; if (S.doc !== doc) return;
     S.khop = { xau, tong: so.tong }; chuKhop(); $('khop').hidden = false; $('khop').className = 'tag ' + (xau ? 'mt' : 'ok');
-    if (xau) bao(() => [L('Kho không còn khớp với bản vẽ, đừng tin các liên kết cho tới khi kiểm lại.', 'The store no longer matches the drawing. Do not trust the links until they are checked again.'), ...so.lech.map(l => { const t = `${L('Trang', 'Page')} ${l.so} (${S.x?.D(l.ten) ?? l.ten})`; return l.moi ? L(`${t} nay nằm ở trang ${l.moi}.`, `${t} is now page ${l.moi}.`) : l.mat ? L(`${t} đã mất.`, `${t} is gone.`) : L(`${t} đã đổi nội dung.`, `${t} has changed.`); }), so.thua ? L(`Có thêm ${so.thua} trang kho không biết.`, `The store does not know ${soIt(so.thua, 'extra page')}.`) : '', gay.length ? L(`Liên kết gãy: ${gay.join(', ')}.`, `Broken links: ${gay.join(', ')}.`) : ''].filter(Boolean).join(' '), '', 'xau');
+    if (xau) bao(() => [L('Kho không còn khớp với bản vẽ, đừng tin các liên kết cho tới khi kiểm lại.', 'The store no longer matches the drawing. Do not trust the links until they are checked again.'), ...so.lech.map(l => { const t = `${L('Trang', 'Page')} ${l.so} (${S.x?.D(l.ten) ?? l.ten})`; return l.moi ? L(`${t} nay nằm ở trang ${l.moi}.`, `${t} is now page ${l.moi}.`) : l.mat ? L(`${t} đã mất.`, `${t} is gone.`) : L(`${t} đã đổi nội dung.`, `${t} has changed.`); }), so.thua ? L(`Có thêm ${so.thua} trang kho không biết.`, `The store does not know ${soIt(so.thua, 'extra page')}.`) : '', gay.length ? L(`Liên kết gãy: ${gay.join(', ')}.`, `Broken links: ${gay.join(', ')}.`) : '', S.x ? chuLoiKq(S.x) : ''].filter(Boolean).join(' '), '', 'xau'); else if (chuLoiKq(S.x)) bao(() => S.x ? chuLoiKq(S.x) : '', '', 'vang');
   }
   const chuKhop = () => { const q = S.khop; $('khop').textContent = !q ? '' : q.xau ? L('Kho không khớp', 'Store does not match') : L(`Kho khớp ${q.tong}/${q.tong} trang`, `Store matches ${q.tong}/${q.tong} pages`); };
   const MAU_SO = [1, 2, 3];

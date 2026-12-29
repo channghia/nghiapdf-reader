@@ -40,7 +40,7 @@ A `?` marks an optional field.
 | `dan_chung` | `id, ten, trang_thai` (`co`, `thieu`, `mau_thuan`)`, mat_cat?, ghi_chu?` | a piece of evidence and its state; each is recorded once |
 | `nguon` | `dan_chung, trang, o, doc` | where that evidence is read on the drawing. A contradiction has two rows or more |
 | `noi` | `doi_tuong, dan_chung, muc` | many-to-many links between objects and evidence. `muc` is the item number: 1 to 10 for a panel, S1 and S2 for a shitaji (listed below) |
-| `ket_qua` | `doi_tuong, trang, o, mat_chinh?` | the result sheet of each object. `mat_chinh` is the box of the panel's front view, coloured by which section governs which part |
+| `ket_qua` | `doi_tuong, trang, o, mat_chinh?` | the result sheet of each object, one row per object per page. `o` is that object's part of the page. `mat_chinh` is the box of the panel's front view, coloured by which section governs which part |
 | `chi_tieu` | `id, doi_tuong, ten, gia_tri, trang, o, dua_tren[dan_chung], chi_vao?, so_cho?, kiem?, ghi_chu?` | each number on a result sheet, its value, and the evidence it rests on (`dua_tren`). `chi_vao` points at one exact spot: `DC-12.2` is the second `nguon` row of DC-12. `so_cho` is the quantity stated on the result sheet, compared with the number of places counted. `kiem` is the result of comparing the number with the drawing: `dung` (correct), `lech` (mismatch) or `chua` (not checked). `ghi_chu` is one sentence about that number, such as which sheet it was compared with and by how much it differs; it appears on hover (`x_ghi_chu` in older files is still read) |
 | `bo_cuc` | `cua_so[{vai, ten, trang[]}], mui_ten[{tu, den, hai_chieu?}]` | the layout: which panes exist, their names and pages. `vai` is one of `ket_qua`, `mat_cat`, `mat_bang`, `chi_tiet`. `mui_ten` records how panes relate; the viewer does not draw arrows |
 | `ket_luan` | `doi_tuong, noi_dung, dua_tren[dan_chung]` | conclusion: the best explanation that accounts for all the stated facts |
@@ -83,6 +83,19 @@ A `?` marks an optional field.
   - A number printed on the page but absent from `chi_tieu` is unknown to the page, so it is neither filled nor counted. List unchecked numbers in `chi_tieu` with `kiem` = `chua`.
 
 Drawing files always use four panes: result; plan; section (断面 and 断面詳細, stored in `mat_cat.chi_tiet`); shosai (平面詳細, other details, materials, surfaces). If a file has no `bo_cuc`, pages are sorted by `trang.loai`.
+
+## Two kinds of result page
+
+Whoever makes the file must bring every result page to one of two kinds. One file may use both, on different pages.
+
+1. **One page, several results:** each object on the page has a `ket_qua` row with the same `trang`, and `o` is its own part. Scrolling moves to the next object in list order; the page stays and the current object's part is lightly tinted.
+2. **One result, several pages:** each page of the object has a `ket_qua` row, and no other object uses those pages. Scrolling goes through all its pages, then on to the next object.
+
+One page per object fits both. When a file breaks the rule, the viewer says so at the top, but still shows the pages and scrolls through every one of them:
+
+- a result page with no `ket_qua` row
+- an object with numbers (`chi_tieu`) on a page but no `ket_qua` row there
+- a page that mixes the two kinds: a result spanning several pages shares one of them with another object
 
 ## Page fingerprint
 
