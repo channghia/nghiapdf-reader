@@ -1567,15 +1567,23 @@ async function khoiDong(cauHinh = {}) {
   const sh = new Khung($('cv-sh'), (c, T, g, t) => S.x && veTrangKhac(c, T, g, S.x, S.kq, S.chon, t, S.cho), bamKhung('sh'));
   const cacKhung = [mb, mc, sh, kq_], cua = { kq: kq_, mb, mc, sh }; for (const [w, k] of Object.entries(cua)) { k.re = reKhung(w); k.roi = () => { $('ghi-' + w).hidden = true; if (w !== 'kq') $('mo-' + w).hidden = true; }; }
   const trangCua = w => [...Array(S.doc?.numPages || 0)].map((_, i) => i + 1).filter(i => !S.x || cuaCua(S.x, i) === w);
-  // Lật trang trong một ô: đang chọn gì thì chỉ đi trong các trang của nó, chưa chọn gì thì đi mọi trang. Riêng ô Kết quả lật hết các trang của mình rồi sang đối tượng kế, các ô dẫn chứng đổi theo.
+  // Lật trang trong một ô: đang chọn gì thì chỉ đi trong các trang của nó, chưa chọn gì thì đi mọi trang. Riêng ô Kết quả: lăn chuột thì sang đối tượng kế (latDt), nút ‹ › thì lật hết các trang của mình rồi mới sang, các ô dẫn chứng đổi theo.
   const trangLat = w => { const ds = w !== 'kq' && S.x && S.chon ? trangLienQuan(S.x, S.chon, S.cho, w) : null; return !ds ? trangCua(w) : ds.length ? ds : [cua[w].toi]; };
+  // Các đối tượng có bản kết quả, xếp đúng thứ tự trong Danh mục
+  const dtKq = () => { const x = S.x, co = new Set((x?.k.ket_qua || []).map(q => q.doi_tuong)); return !co.size ? [] : [...x.tam, ...(x.k.nhom || []).flatMap(g => x.y.filter(d => d.nhom === g.ma)), ...x.shitaji].filter(d => co.has(d.id)); };
+  const canhKq = h => { const ds = dtKq(), id = tach(S.chon)[1]; let i = ds.findIndex(d => d.id === id); if (i < 0 && kq_.toi) { i = ds.findIndex(d => trangLienQuan(S.x, `${d.loai}:${d.id}`, -1, 'kq').includes(kq_.toi)); } return ds[i + h]; };
+  // Lăn chuột ở ô Kết quả: sang thẳng đối tượng kế trong Danh mục, dù đối tượng đang xem còn trang khác. Các trang đó lật bằng nút ‹ ›.
+  function latDt(h, thu) { const d = canhKq(h); if (!thu && d) chon(`${d.loai}:${d.id}`); return !!d; }
   async function lat(w, h, thu) {
+    if (w === 'kq' && dtKq().length) {       // nút ‹ ›: hết các trang của đối tượng này rồi mới sang đối tượng kế
+      const cua_ = S.chon ? trangLienQuan(S.x, S.chon, S.cho, w) : [], i = cua_.indexOf(kq_.toi), so = i < 0 ? 0 : cua_[i + h], d = canhKq(h); if (thu || !(so || d)) return !!(so || d);
+      if (so) { await kq_.den(so); theTrang(); return veVi(); } const c = `${d.loai}:${d.id}`; return chon(c, undefined, undefined, -1, 0, h < 0 ? trangLienQuan(S.x, c, -1, w).at(-1) : 0);
+    }
     const ds = trangLat(w), i = ds.indexOf(cua[w].toi), so = ds[i + h]; if (thu || !so) return !!so; const { x, kq } = S, goc = S.chon.split('#')[0];
-    if (w === 'kq') { const q = x?.k.ket_qua?.find(q => q.trang === so), c = q && `${x.dt.get(q.doi_tuong).loai}:${q.doi_tuong}`; if (c && c !== goc) { kq_.toi = so; return chon(c, undefined, undefined, -1, 0, so); } }
     let o; if (x && goc) { if (w === 'mb') { const d = dichDen(x, kq, goc, -1, so).mb; if (d.trang === so && x.cho(...tach(goc)).length) o = d.o; } else { const ms = lienQuan(x, goc).mc.map(m => x.mc.get(m)).flatMap(m => [m, ...(m.chi_tiet || [])]).filter(m => m.trang === so); if (w === 'mc' && ms.length) o = hopChung(ms.map(m => m.o)); } if (w === 'mb' || w === 'mc') $('vang-' + w).hidden = true; }
     await cua[w].den(so, o); theTrang(); if (x) veVi();
   }
-  for (const [w, k] of Object.entries(cua)) k.lat = (h, thu) => { if (!thu) { lat(w, h); return true; } const ds = trangLat(w); return !!ds[ds.indexOf(k.toi) + h]; };
+  for (const [w, k] of Object.entries(cua)) k.lat = (h, thu) => { if (w === 'kq' && dtKq().length) return latDt(h, thu); if (!thu) { lat(w, h); return true; } const ds = trangLat(w); return !!ds[ds.indexOf(k.toi) + h]; };
   // Bình thường các ô chia đều. Nút Phóng to, hay bấm vào chỗ trống của ô: ô đó chiếm trọn cửa sổ của nó, bấm lần nữa thì thu về.
   // Cửa sổ rời của Kết quả có trạng thái riêng.
   const dangLon = w => ngoai && w === 'kq' ? S.lonRoi : S.lon === w;
@@ -1612,7 +1620,7 @@ async function khoiDong(cauHinh = {}) {
     for (const [w, k] of Object.entries(cua)) { const ds = trangCua(w); $('trang-' + w).innerHTML = ds.map(i => `<option value="${i}"${i === k.trang ? ' selected' : ''}>${L('Trang', 'Page')} ${i}${S.x ? ': ' + e(S.x.D(S.x.trang.get(i)?.ten) || '') : ''}${w === 'mb' && soCho(i) ? ` (${L(soCho(i) + ' chỗ', soIt(soCho(i), 'place'))})` : ''}</option>`).join(''); $('trang-' + w).hidden = ds.length < 2 || !!(S.x && S.chon);
       const cua_ = S.x && S.chon ? (w === 'kq' ? trangLienQuan(S.x, S.chon, S.cho, w) : trangLat(w)) : [], d = $('dem-' + w), i = cua_.indexOf(k.toi); d.hidden = !cua_.length || i < 0; if (d.hidden) continue;
       let chu = `${L('Trang', 'Page')} ${i + 1}/${cua_.length}`, lui = i > 0, toi = i < cua_.length - 1;
-      if (w === 'kq') { const dt = [...new Set([...S.x.k.ket_qua].sort((a, b) => a.trang - b.trang).map(q => q.doi_tuong))]; chu = `${dt.indexOf(tach(S.chon)[1]) + 1}/${dt.length}${cua_.length > 1 ? L(', trang ', ', page ') + (i + 1) + '/' + cua_.length : ''}`; lui = ds.indexOf(k.toi) > 0; toi = ds.indexOf(k.toi) < ds.length - 1; }       // ô Kết quả: kết luận thứ mấy trên tổng số
+      if (w === 'kq') { const dt = dtKq().map(d => d.id); chu = `${dt.indexOf(tach(S.chon)[1]) + 1}/${dt.length}${cua_.length > 1 ? L(', trang ', ', page ') + (i + 1) + '/' + cua_.length : ''}`; lui = i > 0 || !!canhKq(-1); toi = i < cua_.length - 1 || !!canhKq(1); }       // ô Kết quả: kết luận thứ mấy trên tổng số
       const t = w === 'kq' ? L('Kết luận', 'conclusion') : L('Trang', 'page'), truoc = L(t + ' trước', 'Previous ' + t), sau = L(t + ' sau', 'Next ' + t); d.innerHTML = lui || toi ? `<button type="button" data-lat="${w}:-1" aria-label="${truoc}"${lui ? '' : ' disabled'}>‹</button><b>${chu}</b><button type="button" data-lat="${w}:1" aria-label="${sau}"${toi ? '' : ' disabled'}>›</button>` : `<b>${chu}</b>`; }
   }
   // c: đối tượng; muc: mục dẫn chứng đang mở; dc: dẫn chứng đang chỉ trên bản vẽ. Không truyền muc thì tự mở chỗ yếu nhất.
