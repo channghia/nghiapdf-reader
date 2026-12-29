@@ -30,7 +30,7 @@ export function dung(html, co) {
 }
 export const coDich = [];
 // như trình duyệt thật: phần tử nằm trong ô đã sang cửa sổ rời thì trang chính không tìm thấy nữa
-const TRONG_KQ = /^(?:nhom-kq|danh-muc|nd|thu|dem-so|(?:w|tach|tieu|ten|trang|dem|lon|cv|vang|ghi)-kq)$/, oNgoai = id => { const w = TRONG_KQ.test(id) && ids.get('nhom-kq'); return !!w?.ownerDocument && w.ownerDocument !== doc; };
+const TRONG_KQ = /^(?:nhom-kq|danh-muc|nd|thu|dem-so|(?:w|tach|tieu|ten|trang|dem|lon|cv|vang|ghi|mo|lk)-kq)$/, oNgoai = id => { const w = TRONG_KQ.test(id) && ids.get('nhom-kq'); return !!w?.ownerDocument && w.ownerDocument !== doc; };
 doc.querySelectorAll = q => q?.startsWith('[data-en') ? coDich.filter(n => !oNgoai(n.id)) : [...ids].filter(([i]) => !oNgoai(i)).map(([id, el]) => { try { el.id = id; } catch { } return el; });
 doc.getElementById = id => oNgoai(id) ? null : ids.get(id) || (() => { throw new Error('không có #' + id); })();
 const cvO = (w, h, id, tl) => { const el = cvs(w, h), b = new El('canvas', id); b.rw = w; b.rh = h; for (const k of ['addEventListener', 'phat', 'getBoundingClientRect']) el[k] = b[k].bind(b); el.style = {}; el._b = b; el.ownerDocument = tl; el.replaceWith = m => { m._b.rw = b.rw; m._b.rh = b.rh; el.chet = true; ids.set(id || m.id, m); }; return el; };

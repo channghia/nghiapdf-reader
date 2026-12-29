@@ -326,6 +326,14 @@ function gach(c, T, da, mau, buoc, day) {       // gạch chéo trong một đa 
   c.strokeStyle = mau; c.lineWidth = day; c.beginPath(); for (let x = h[0] - H; x < h[2]; x += buoc) { c.moveTo(x, h[3]); c.lineTo(x + H, h[1]); } c.stroke(); c.restore();
 }
 function vien(c, T, o, mau, day, p = 0, net = []) { const [x, y] = T(o[0], o[3]), [u, v] = T(o[2], o[1]); c.setLineDash(net); c.strokeStyle = '#ffffffd0'; c.lineWidth = day + 3; c.strokeRect(x - p, y - p, u - x + 2 * p, v - y + 2 * p); c.strokeStyle = mau; c.lineWidth = day; c.strokeRect(x - p, y - p, u - x + 2 * p, v - y + 2 * p); c.setLineDash([]); }
+// Tô như bút nhớ cho chỗ đang chọn: nhân màu với hình bên dưới nên nét và chữ vẫn đậm như cũ, không kẻ khung nào che mép hình. Các ô tô chung một lượt để chỗ chồng nhau không bị sậm.
+// Màu cam nhạt, khác màu vàng chanh có viền nét đứt của con số chưa kiểm ở ô Kết quả. Ô quá nhỏ thì tô rộng ra cho dễ thấy.
+export const BUT_XEM = '#ffd27d'; const BUT_PHU = '#ffeccb', BUT_LINK = '#cfe4ff';
+const oBut = (T, o, nho = 12) => { const [x, y] = T(o[0], o[3]), [u, v] = T(o[2], o[1]), p = Math.max(0, (nho - u + x) / 2), q = Math.max(0, (nho - v + y) / 2); return [x - p, y - q, u - x + 2 * p, v - y + 2 * q]; };
+function chua(c, T, gh, cac) { for (const o of cac) { c.beginPath(); c.rect(0, 0, ...gh); c.rect(...oBut(T, o)); c.clip('evenodd'); } }       // từ đây chỉ vẽ ngoài các ô này
+function toBut(c, T, cac, mau = BUT_XEM) { if (!cac.length) return; c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = mau; c.beginPath(); for (const o of cac) c.rect(...oBut(T, o)); c.fill(); c.restore(); }
+// Chỗ mà link vừa bấm chỉ tới: tô xanh nhạt để khác chỗ đang chọn.
+export const veDichLink = (c, T, o) => toBut(c, T, [o], BUT_LINK);
 const CHU = 'system-ui, "Segoe UI", Roboto, "DejaVu Sans", sans-serif';
 function nhan(c, x, y, s, mau, gh, co = 12) {    // nhãn chữ trắng trên nền màu, luôn nằm trong khung
   c.font = `600 ${co}px ${CHU}`; const w = c.measureText(s).width + 12, h = co + 8;
@@ -360,6 +368,11 @@ const catMc = m => L('Cắt ', 'Section ') + m, HAY = () => L(' hay ', ' or '), 
 // Lớp phủ trên mặt bằng. T: đổi toạ độ PDF sang điểm trên khung. gh: [rộng, cao] của khung.
 export function veMatBang(c, T, gh, x, kq, chon, trang, nho = false, cho = -1) {
   const lq = lienQuan(x, chon, cho), { loai, id } = lq, thuoc = (t, q) => lq.doan.some(p => p.tuyen === t.id && giao(q.tu, q.den, p.tu, p.den)), nhieu = lq.cho.length > 1, nh = Math.max(.45, Math.min(1, (T(1, 0)[0] - T(0, 0)[0]) * 1.1));       // nh: trang nhìn càng nhỏ thì nét đánh dấu càng mảnh
+  // Chỗ đang chọn (tấm, aiban, dẫn chứng) tô bút nhớ. Dải màu của mặt cắt chừa các chỗ này ra để bên trong chỉ còn đúng hình của bản vẽ.
+  const cua1 = loai === 'tam' ? lq.cho.filter(p => p.trang === trang).map(p => { const d = x.dt.get(id), o = p.o || (d.o?.trang === trang && d.o.o); return { p, ds: [o, ...(p.aiban ? [p.aiban] : d.aiban.filter(a => a.trang === trang).map(a => a.o))].filter(Boolean) }; }) : [];
+  // Đang chỉ một dẫn chứng ngay trên trang này thì dẫn chứng tô đậm, tấm tô nhạt; đang xem một chỗ thì các chỗ khác tô nhạt.
+  const dcDay = lq.o.some(o => o.trang === trang), nhat = q => dcDay || (lq.dang && q.p !== lq.dang), phu = cua1.filter(nhat).flatMap(q => q.ds), chinh = cua1.filter(q => !nhat(q)).flatMap(q => q.ds).concat(loai === 'shitaji' ? x.dt.get(id).aiban.filter(a => a.trang === trang).map(a => a.hinh || a.o) : [], loai === 'y' && x.dt.get(id).o?.trang === trang ? [x.dt.get(id).o.o] : [], lq.o.filter(o => o.trang === trang).map(o => o.o));
+  toBut(c, T, chinh); c.save(); chua(c, T, gh, chinh); toBut(c, T, phu, BUT_PHU); chua(c, T, gh, phu);
   for (const t of x.k.tuyen.filter(t => t.trang === trang)) {
     const ng = nho ? 30 : t.be_ngoai, tr = nho ? 30 : t.be_trong;
     for (const q of kq.khuc.filter(q => q.tuyen === t.id)) {
@@ -371,16 +384,11 @@ export function veMatBang(c, T, gh, x, kq, chon, trang, nho = false, cho = -1) {
     }
     if (loai === 'shitaji') for (const v of lq.vung) { const q = x.vung.get(v); if (q.tuyen !== t.id) continue; const D = dai(t, q.tu, q.den, ng, tr); gach(c, T, D.da, mo(mauMc(x.mau(q.mat_cat)), .7), 11, 1.5); duong(c, T, D.da); const dg = lq.dang?.vung[0] === v; c.setLineDash(dg ? [] : [10, 5]); c.strokeStyle = dg ? MUC_DEN : mauMc(x.mau(q.mat_cat)); c.lineWidth = dg ? 5 : 3; c.stroke(); c.setLineDash([]); }
   }
-  // tấm được chọn: viền liền, vì vị trí xác định
-  if (loai === 'tam') lq.cho.forEach((p, i) => {
-    if (p.trang !== trang) return; const d = x.dt.get(id), o = p.o || (d.o?.trang === trang && d.o.o); if (!o) return;
-    const dg = p === lq.dang, h = nho ? o : hopChung([o, ...(p.aiban ? [p.aiban] : d.aiban.filter(a => a.trang === trang).map(a => a.o))]);
-    vien(c, T, h, MUC_DEN, nho ? 2 : (dg ? 5 : 3) * Math.max(.7, nh), nho ? 2 : 6 * nh, nho || dg ? [] : [9 * nh, 6 * nh]); if (nhieu && !nho) { const [X, Y] = T((h[0] + h[2]) / 2, h[1]); nhan(c, X, Y + 5 + 13 * nh, T(h[2], 0)[0] - T(h[0], 0)[0] < 56 ? String(i + 1) : L('Chỗ ', 'Place ') + (i + 1), dg ? MUC_DEN : '#5b6670', gh); }
-  });
-  if (!nho && loai === 'mc') for (const m of lq.mc) for (const s of x.mc.get(m).ky_hieu) if (s.trang === trang) vien(c, T, s.o, mauMc(x.mau(m)), 3, 2);
-  if (loai === 'shitaji' && !nho) for (const a of x.dt.get(id).aiban) if (a.trang === trang) vien(c, T, a.hinh || a.o, MUC_DEN, 3, 6, [9, 6]);
+  c.restore();
+  if (nhieu && !nho) for (const { p, ds } of cua1) if (ds.length) { const h = hopChung(ds), dg = p === lq.dang, i = lq.cho.indexOf(p), [X, Y] = T((h[0] + h[2]) / 2, h[1]); nhan(c, X, Y + 5 + 13 * nh, T(h[2], 0)[0] - T(h[0], 0)[0] < 56 ? String(i + 1) : L('Chỗ ', 'Place ') + (i + 1), dg ? MUC_DEN : '#5b6670', gh); }
+  if (!nho && loai === 'mc') for (const m of lq.mc) toBut(c, T, x.mc.get(m).ky_hieu.filter(q => q.trang === trang).map(q => q.o), mo(mauMc(x.mau(m)), .35));
   // nhãn vùng, đặt phía trong nhà; khúc ngắn thì ghi gọn, đè nhau thì đẩy vào trong
-  if (!nho && loai === 'y') for (const d of x.y) if (d.o?.trang === trang) { if (d.id === id) vien(c, T, d.o.o, VANG, 5, 5); else { const [X, Y] = T(d.o.o[0], d.o.o[3]), [U, V] = T(d.o.o[2], d.o.o[1]); c.fillStyle = '#ffffffa0'; c.fillRect(X, Y, U - X, V - Y); } }
+  if (!nho && loai === 'y') for (const d of x.y) if (d.o?.trang === trang && d.id !== id) { const [X, Y] = T(d.o.o[0], d.o.o[3]), [U, V] = T(d.o.o[2], d.o.o[1]); c.fillStyle = '#ffffffa0'; c.fillRect(X, Y, U - X, V - Y); }
   const ds = [];
   for (const t of x.k.tuyen.filter(t => t.trang === trang)) {
     const kh = loai === 'shitaji' && !nho ? [...lq.vung].map(v => x.vung.get(v)).filter(v => v.tuyen === t.id).map(v => ({ ...v, vung: [v.id], mat_cat: [v.mat_cat] })) : kq.khuc.filter(q => q.tuyen === t.id);
@@ -394,13 +402,13 @@ export function veMatBang(c, T, gh, x, kq, chon, trang, nho = false, cho = -1) {
     }
   }
   const dat = [], cao = nho ? 16 : 22; for (const q of ds.sort((a, b) => a.tot - b.tot)) { for (let i = 0; i < 6 && dat.some(p => Math.abs(p.X - q.X) < (p.w + q.w) / 2 + 2 && Math.abs(p.Y - q.Y) < cao); i++) q.Y -= cao + 1; dat.push(q); nhan(c, q.X, q.Y, q.chu, q.mau, gh, nho ? 10 : 12); }
-  if (!nho) { veO(c, T, gh, lq, trang); }
+  if (!nho) tenO(c, T, gh, lq, trang);
 }
-// Chỗ dẫn chứng đang xem sáng lên: tô vàng, viền đậm, có tên.
-function veO(c, T, gh, lq, trang) {
+// Tên của chỗ dẫn chứng đang xem, đặt ngay trên chỗ được tô.
+function tenO(c, T, gh, lq, trang) {
   let cu = ''; const da = [];
   for (const o of lq.o) if (o.trang === trang) {
-    const [x, y] = T(o.o[0], o.o[3]), [u, v] = T(o.o[2], o.o[1]); c.fillStyle = '#ffc83055'; c.fillRect(x, y, u - x, v - y); vien(c, T, o.o, VANG, 3, 3); if (o.ten === cu) continue; cu = o.ten;
+    const [x, y] = T(o.o[0], o.o[3]); if (o.ten === cu) continue; cu = o.ten;
     c.font = `600 12px ${CHU}`; const w = c.measureText(o.ten).width + 16, X = Math.max(4 + w / 2, Math.min(gh[0] - 4 - w / 2, x + 60)); let Y = y - 14; while (da.some(q => Math.abs(q[0] - X) < (q[2] + w) / 2 && Math.abs(q[1] - Y) < 23)) Y -= 23; da.push([X, Y, w]); nhan(c, X, Y, o.ten, VANG, gh);       // hai nhãn đè nhau thì đẩy lên
   }
 }
@@ -410,26 +418,24 @@ export function veKetQua(c, T, gh, x, kq, chon, trang, cho = -1) {
   const lq = lienQuan(x, chon, cho); if (!kq.trangThai.has(lq.id)) return;
   // tấm có nhiều mặt cắt: tô từng phần của tấm theo màu mặt cắt của nó
   const K = x.kqua(lq.id), p = lq.dang || (lq.cho.length === 1 ? lq.cho[0] : null);
-  if (lq.loai === 'tam' && p && K?.mat_chinh && K.trang === trang) { const ph = phanTam(kq, p), [u, d, v, t] = K.mat_chinh; if (lq.dang || ph.length > 1 || ph[0]?.mc.length > 1) for (const q of ph) { const tot = q.mc.length === 1, mau = tot ? mauMc(x.mau(q.mc[0])) : DO, o = [u + (v - u) * q.a, d, u + (v - u) * q.b, t], mo_ = lq.loc && !q.mc.includes(lq.loc), [X, Y] = T(o[0], o[3]), [U, V] = T(o[2], o[1]); c.fillStyle = mo(mau, mo_ ? .06 : .24); c.fillRect(X, Y, U - X, V - Y); c.strokeStyle = mo(mau, mo_ ? .4 : 1); c.lineWidth = 2.5; c.strokeRect(X, Y, U - X, V - Y); nhan(c, (X + U) / 2, Y + 16, tot ? (U - X < 62 ? q.mc[0] : catMc(q.mc[0])) : q.mc.length ? q.mc.join(HAY()) + '?' : chuaCat(), mo_ ? '#8b959d' : mau, gh); } }
+  if (lq.loai === 'tam' && p && K?.mat_chinh && K.trang === trang) { const ph = phanTam(kq, p), [u, d, v, t] = K.mat_chinh; if (lq.dang || ph.length > 1 || ph[0]?.mc.length > 1) for (const q of ph) { const tot = q.mc.length === 1, mau = tot ? mauMc(x.mau(q.mc[0])) : DO, o = [u + (v - u) * q.a, d, u + (v - u) * q.b, t], mo_ = lq.loc && !q.mc.includes(lq.loc), [X, Y] = T(o[0], o[3]), [U, V] = T(o[2], o[1]); toBut(c, T, [o], mo(mau, mo_ ? .08 : .3)); nhan(c, (X + U) / 2, Y + 16, tot ? (U - X < 62 ? q.mc[0] : catMc(q.mc[0])) : q.mc.length ? q.mc.join(HAY()) + '?' : chuaCat(), mo_ ? '#8b959d' : mau, gh); } }
   for (const q of x.chiTieu(lq.id)) if (q.trang === trang) {
     const cv = q.chi_vao || q.dua_tren, xem = lq.dc.length && lq.dc.some(d => cv.some(v => v === d || v.startsWith(d + '.') || d.startsWith(v + '.'))), [nen, mau, net] = BUT[trangThaiSo(x, kq, q).ma], [a, b] = T(q.o[0], q.o[3]), [u, v] = T(q.o[2], q.o[1]);
     c.globalCompositeOperation = 'multiply'; c.fillStyle = nen; c.fillRect(a, b, u - a, v - b); c.globalCompositeOperation = 'source-over'; if (xem) vien(c, T, q.o, MUC_DEN, 3.5, 3); else { c.setLineDash(net); c.strokeStyle = mau; c.lineWidth = 1.5; c.strokeRect(a, b, u - a, v - b); c.setLineDash([]); }
   }
 }
-// Lớp phủ trên trang mặt cắt, chi tiết, ghi chú.
+// Lớp phủ trên trang mặt cắt, chi tiết, ghi chú. Chưa chọn gì thì chỉ có nhãn tên mặt cắt, không tô và không khung.
 export function veTrangKhac(c, T, gh, x, kq, chon, trang, cho = -1) {
-  const lq = lienQuan(x, chon, cho), { loai, id } = lq;
+  const lq = lienQuan(x, chon, cho), { loai, id } = lq, chu = [];       // chu: nhãn, viết sau cùng để màu tô không phủ lên
   for (const m of x.k.mat_cat.filter(m => m.trang === trang)) {
     const mau = mauMc(x.mau(m.id)), sang = !lq.co || lq.mc.includes(m.id), [X, Y] = T(m.o[0], m.o[3]), [U, V] = T(m.o[2], m.o[1]), co = x.vungCuaMc(m.id).length;
     if (!sang) { c.fillStyle = '#ffffffb8'; c.fillRect(X, Y, U - X, V - Y); continue; }
-    if (lq.co && !lq.o.length) { c.fillStyle = mo(mau, .1); c.fillRect(X, Y, U - X, V - Y); }
-    vien(c, T, m.o, mau, lq.co ? 4 : 2); nhan(c, X + 40, Y, catMc(m.id) + (co ? '' : L(': thừa', ': surplus')), co ? mau : DO, gh);
+    if (lq.co && !lq.o.length) toBut(c, T, [m.o], mo(mau, .16)); chu.push([X + 40, Y, catMc(m.id) + (co ? '' : L(': thừa', ': surplus')), co ? mau : DO]);
   }
-  for (const m of x.k.mat_cat) for (const q of m.chi_tiet || []) if (q.trang === trang) { const [X, Y] = T(q.o[0], q.o[3]), [U, V] = T(q.o[2], q.o[1]), mau = mauMc(x.mau(m.id)); if (lq.co && !lq.mc.includes(m.id)) { c.fillStyle = '#ffffffb8'; c.fillRect(X, Y, U - X, V - Y); continue; } if (lq.co && !lq.o.length) { c.fillStyle = mo(mau, .1); c.fillRect(X, Y, U - X, V - Y); } vien(c, T, q.o, mau, lq.co ? 4 : 2); nhan(c, X + 62, Y, x.D(q.ten), mau, gh); }
-  if (loai === 'shitaji') for (const a of x.dt.get(id).aiban) if (a.trang === trang) { const [X, Y] = T((a.o[0] + a.o[2]) / 2, (a.o[1] + a.o[3]) / 2), r = (T(a.o[2], 0)[0] - T(a.o[0], 0)[0]) / 2 + 3; c.beginPath(); c.arc(X, Y, r, 0, 7); c.fillStyle = mo(mauMc(x.mau(a.mat_cat)), .25); c.fill(); c.strokeStyle = MUC_DEN; c.lineWidth = 4; c.stroke(); }
-  // chưa chỉ dẫn chứng nào thì khung shosai của đối tượng sáng lên
-  if (!lq.o.length && kq.trangThai.has(id)) for (const n of x.shosaiO(id)) if (n.trang === trang) { const [X, Y] = T(n.o[0], n.o[3]), [U, V] = T(n.o[2], n.o[1]); c.fillStyle = '#ffc83040'; c.fillRect(X, Y, U - X, V - Y); vien(c, T, n.o, VANG, 4); }
-  veO(c, T, gh, lq, trang);
+  for (const m of x.k.mat_cat) for (const q of m.chi_tiet || []) if (q.trang === trang) { const [X, Y] = T(q.o[0], q.o[3]), [U, V] = T(q.o[2], q.o[1]), mau = mauMc(x.mau(m.id)); if (lq.co && !lq.mc.includes(m.id)) { c.fillStyle = '#ffffffb8'; c.fillRect(X, Y, U - X, V - Y); continue; } if (lq.co && !lq.o.length) toBut(c, T, [q.o], mo(mau, .16)); chu.push([X + 62, Y, x.D(q.ten), mau]); }
+  const day = ds => ds.filter(n => n.trang === trang).map(n => n.o);       // chỗ vừa bấm tới thì tô đậm; shosai hay dẫn chứng tự sáng theo đối tượng, chưa ai bấm, thì tô nhạt
+  toBut(c, T, day([...(loai === 'shitaji' ? x.dt.get(id).aiban.map(a => ({ trang: a.trang, o: a.hinh || a.o })) : []), ...(lq.dc.length ? lq.o : [])])); if (!lq.dc.length) toBut(c, T, day(lq.o.length ? lq.o : kq.trangThai.has(id) ? x.shosaiO(id) : []), BUT_PHU);
+  for (const n of chu) nhan(c, ...n, gh); tenO(c, T, gh, lq, trang);
 }
 // Bấm vào điểm (px, py) theo toạ độ PDF thì trúng cái gì.
 export function trung(x, kq, trang, px, py) {
@@ -542,19 +548,38 @@ export function danhMucHtml(x, kq, chon, muc, cho = -1, thu = {}) {
 // ---- khung nhìn một trang PDF: kéo, phóng to, vẽ nét
 // Ghi chú (annotation) có sẵn trong trang PDF: đọc chữ, và cho PDF.js biết cái nào phải vẽ.
 // Trang vẽ ở chế độ 'print' để không bị khựng khi cửa sổ bị che, mà chế độ đó bỏ qua ghi chú không có cờ in. Nên ở đây báo riêng cho từng cái: xem được trên màn hình thì vẽ, chỉ để in thì không.
+const oNhin = v => (a, b, c, d) => { const [x, y] = v.convertToViewportPoint(a, b), [z, w] = v.convertToViewportPoint(c, d); return [Math.min(x, z), v.height - Math.max(y, w), Math.max(x, z), v.height - Math.min(y, w)]; };
+// các ô của một ghi chú hay một link; chữ xuống dòng thì có nhiều ô
+const oGhiChu = (g, o) => { const q = g.quadPoints, cac = []; for (let i = 0; q && i + 7 < q.length; i += 8) { const X = [0, 2, 4, 6].map(k => q[i + k]), Y = [1, 3, 5, 7].map(k => q[i + k]); cac.push(o(Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y))); } return cac.length ? cac : [o(...g.rect)]; };
 export async function docGhiChu(doc, p) {
   const ds = await p.getAnnotations({ intent: 'any' }), v = p.getViewport({ scale: 1 }), xem = g => !((g.annotationFlags || 0) & 35), inRa = g => ((g.annotationFlags || 0) & 7) === 4, kho = doc.annotationStorage, lech = ds.filter(g => g.id && xem(g) !== inRa(g) && !kho.has(g.id));
   for (const g of lech) kho.setValue(g.id, { noPrint: !xem(g) }); const ve = lech.length ? { annotationMode: 3, printAnnotationStorage: kho.print } : { annotationMode: 1 }; for (const g of lech) kho.remove(g.id);
   // ô trên trang như người đọc thấy, kể cả khi trang bị xoay hay cắt mép; gốc dưới-trái như toạ độ của kho
-  const o = (a, b, c, d) => { const [x, y] = v.convertToViewportPoint(a, b), [z, w] = v.convertToViewportPoint(c, d); return [Math.min(x, z), v.height - Math.max(y, w), Math.max(x, z), v.height - Math.min(y, w)]; };
+  const o = oNhin(v);
   const chu = g => String(g.contentsObj?.str || g.richText?.str || '').replace(/\r\n?/g, '\n').trim(), theoId = new Map(ds.map(g => [g.id, g])), ra = new Map();
   const goc = g => { const da = new Set(); while (g.inReplyTo && theoId.has(g.inReplyTo) && !da.has(g.id)) { da.add(g.id); g = theoId.get(g.inReplyTo); } return g; };
   for (const g of ds) if (xem(g) && !['Popup', 'Link', 'Widget', 'FreeText'].includes(g.subtype) && g.rect) {
-    const r = goc(g); if (!xem(r) || !r.rect) continue; if (!ra.has(r.id)) { const q = r.quadPoints, cac = []; for (let i = 0; q && i + 7 < q.length; i += 8) { const X = [0, 2, 4, 6].map(k => q[i + k]), Y = [1, 3, 5, 7].map(k => q[i + k]); cac.push(o(Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y))); } ra.set(r.id, { o: cac.length ? cac : [o(...r.rect)], dau: r.subtype === 'Text' && !r.hasAppearance, cau: [] }); }
+    const r = goc(g); if (!xem(r) || !r.rect) continue; if (!ra.has(r.id)) { ra.set(r.id, { o: oGhiChu(r, o), dau: r.subtype === 'Text' && !r.hasAppearance, cau: [] }); }
     if (chu(g)) ra.get(r.id).cau[g === r ? 'unshift' : 'push']({ ai: String(g.titleObj?.str || '').trim(), chu: chu(g) });
   }
-  return { ve, cac: [...ra.values()].filter(g => g.cau.length) };
+  return { ve, cac: [...ra.values()].filter(g => g.cau.length), link: docLink(doc, p.pageNumber, ds, o) };
 }
+// Link nội bộ có sẵn trong trang PDF: ô bấm được, và trang đích (điền sau, vì mục lục có thể có hàng trăm link). Link ra web hay sang tệp khác thì bỏ qua.
+export function docLink(doc, so, ds, o) {
+  const lenh = { NextPage: so + 1, PrevPage: so - 1, FirstPage: 1, LastPage: doc.numPages }, ra = [];
+  for (const g of ds) {
+    const nd = g.dest?.length ? g.dest : null; if (g.subtype !== 'Link' || !g.rect || ((g.annotationFlags || 0) & 35) || g.url || g.unsafeUrl || (!nd && !Object.hasOwn(lenh, g.action))) continue;
+    const l = { o: oGhiChu(g, o), trang: 0, dich: null }; ra.push(l); l.xong = (async () => {
+      let d = nd; if (typeof d === 'string') d = await doc.getDestination(d); const n = !nd ? lenh[g.action] : !Array.isArray(d) ? 0 : Number.isInteger(d[0]) ? d[0] + 1 : d[0] ? await doc.getPageIndex(d[0]) + 1 : 0; if (!(n >= 1 && n <= doc.numPages)) return l;
+      if (d?.[1]?.name === 'FitR' && d.length >= 6 && d.slice(2, 6).every(Number.isFinite)) { const v = (await doc.getPage(n)).getViewport({ scale: 1 }), h = oNhin(v)(...d.slice(2, 6)); h[0] = Math.max(0, h[0]); h[1] = Math.max(0, h[1]); h[2] = Math.min(v.width, h[2]); h[3] = Math.min(v.height, h[3]); if (h[2] > h[0] && h[3] > h[1] && dt(h) < .6 * v.width * v.height) l.dich = h; }       // link chỉ đúng một vùng trên trang đích; vùng gần bằng cả trang thì khỏi đánh dấu
+      l.trang = n; return l;
+    })().catch(() => l);
+  }
+  return ra;
+}
+const dt = o => (o[2] - o[0]) * (o[3] - o[1]);
+// Link ngay dưới điểm bấm; nhiều link chồng nhau thì lấy ô nhỏ nhất.
+export const linkTai = (n, x, y) => { let q = null, be = Infinity; for (const l of n?.link || []) if (l.trang) for (const o of l.o) if (trongO(x, y, o, 1) && dt(o) < be) { q = l; be = dt(o); } return q && { ...q, be }; };
 const bo = cv => { if (cv) cv.width = cv.height = 0; };      // trả bộ nhớ ngay, Safari giữ khung cũ rất lâu
 export class Khung {
   constructor(cv, ve, bam_, lat) { this.lat = lat; this.toi = 0; this.cv = cv; this.c = cv.getContext('2d'); this.ve = ve; this.bam = bam_; this.re = this.roi = null; this.trang = 0; this.v = { x: 0, y: 0, k: 1 }; this.nen = new Map(); this.doc = null; this.w = 0; this.h = 0; this.dich = null; this.suKien(); }
@@ -568,7 +593,7 @@ export class Khung {
   N = (px, py) => [(px - this.w / 2) / this.v.k + this.v.x, this.v.y - (py - this.h / 2) / this.v.k];
   doCo() { const r = this.cv.getBoundingClientRect(), d = Math.min(this.cs.devicePixelRatio || 1, 2.5), w = Math.round(r.width), h = Math.round(r.height); if (w < 10 || h < 10) return; if (w !== this.w || h !== this.h || d !== this.d) { this.roi?.(); this.w = w; this.h = h; this.d = d; this.cv.width = Math.round(w * d); this.cv.height = Math.round(h * d); this.boNet(); if (this.dich) this.nhay(this.dich, false); } this.vlai(); }
   async nenTrang(so) {
-    if (!this.nen.has(so)) this.nen.set(so, (async () => { const p = await this.doc.getPage(so), v1 = p.getViewport({ scale: 1 }), s = Math.min(2, 3000 / Math.max(v1.width, v1.height)), v = p.getViewport({ scale: s }), cv = document.createElement('canvas'); cv.width = Math.ceil(v.width); cv.height = Math.ceil(v.height); const g = await docGhiChu(this.doc, p).catch(() => ({ ve: { annotationMode: 1 }, cac: [] })); await p.render({ intent: 'print', canvas: null, canvasContext: cv.getContext('2d'), viewport: v, ...g.ve }).promise; return { cv, W: v1.width, H: v1.height, p, ...g }; })());
+    if (!this.nen.has(so)) this.nen.set(so, (async () => { const p = await this.doc.getPage(so), v1 = p.getViewport({ scale: 1 }), s = Math.min(2, 3000 / Math.max(v1.width, v1.height)), v = p.getViewport({ scale: s }), cv = document.createElement('canvas'); cv.width = Math.ceil(v.width); cv.height = Math.ceil(v.height); const g = await docGhiChu(this.doc, p).catch(() => ({ ve: { annotationMode: 1 }, cac: [], link: [] })); await p.render({ intent: 'print', canvas: null, canvasContext: cv.getContext('2d'), viewport: v, ...g.ve }).promise; return { cv, W: v1.width, H: v1.height, p, ...g }; })());
     return this.nen.get(so);
   }
   // Sang trang so và để cả trang trong khung; ô o chỉ được đánh dấu, không phóng to. Người đọc đang tự phóng to đúng chỗ đó thì giữ nguyên.
@@ -632,17 +657,47 @@ export async function khoiDong(cauHinh = {}) {
   const moTep = b => lib.getDocument({ data: b, disableFontFace: true, isEvalSupported: false, verbosity: 0 }).promise;
   // Bấm trúng cái gì chọn cái đó, bấm chỗ trống thì phóng to ô. Đang xem một đối tượng thì ba ô dẫn chứng không tự đổi sang đối tượng khác: chỉ hiện nút "Mở tấm này" cạnh chỗ bấm.
   const bamKhung = w => (x, y, tr, thu, p, hien) => {
-    if (!S.x) return ''; const t = trung(S.x, S.kq, tr, x, y); if (thu) return t; anMo(); if (t.startsWith('ct:')) { chonCt(t.slice(3)); return t; } if (!t) { if (!hien) moLon(w); return t; }
-    const i = cuaCua(S.x, tr) === 'mb' ? choTai(S.x, t, tr, x, y) : -1, goc = S.chon.split('#')[0], [loai, id] = tach(t); if (!S.kq.trangThai.has(tach(goc)[1]) || goc.startsWith('mc:') || t === goc) { chon(t, undefined, undefined, i); return t; }
-    if (loai === 'mc' && lienQuan(S.x, goc).mc.includes(id)) {       // hình hay ký hiệu của mặt cắt mà chính đối tượng này dùng: như bấm nút của mặt cắt đó ở thanh trên ô Cắt
-      const ct = (S.x.mc.get(id).chi_tiet || []).findIndex(q => q.trang === tr && trongO(x, y, q.o)), loc = 'mc:' + id + (ct >= 0 ? '|' + ct : ''), nhieu = lienQuan(S.x, goc).mc.flatMap(m => [m, ...(S.x.mc.get(m).chi_tiet || [])]).length > 1; chon(goc, S.muc, '', !nhieu ? S.cho : S.cho === loc ? -1 : loc, mb.trang); return t;
-    }
-    hienMo(w, t, i, p); return t;
+    const l = linkTai(cua[w].n, x, y); if (!S.x) { if (thu) return l; if (l) moLink(w, l); return l; } const t = trung(S.x, S.kq, tr, x, y); if (thu) return t || l; anMo();
+    if (l && !nhanThang(t, l, tr, x, y)) { moLink(w, l, p); return l; } if (!t && !hien) { moLon(w); return t; } const lan = ++luotBam, xong = t && bamVat(w, t, x, y, tr, p); if (l) Promise.resolve(xong).then(() => { if (lan === luotBam && cua[w].toi === tr && !dangMo(l.trang) && cuaTrang_(S.x, l.trang) !== t) hienLink(w, l, p); }); return t;
   };
+  // Link nằm trên một nhãn (tấm, shitaji, ký hiệu cắt, câu hỏi) hay một con số: nhãn và con số thắng, trừ khi link nhỏ hơn hẳn. Link vẫn mở được bằng nút "Mở trang ..." cạnh chỗ bấm. Link nằm trong một hình lớn thì link thắng.
+  let luotBam = 0; const dangMo = so => { const d = S.x && cuaCua(S.x, so); return !!d && cua[d].toi === so; };
+  function nhanThang(t, l, tr, x, y) {
+    const [loai, id] = tach(t), { k, dt: ds, mc: mcs } = S.x, d = ds.get(id), o = (loai === 'ct' ? k.chi_tieu.filter(q => q.id === id) : loai === 'mc' ? mcs.get(id).ky_hieu : loai === 'y' ? [d.o] : d ? [...d.aiban.map(a => ({ trang: a.trang, o: a.hinh || a.o })), d.o] : []).find(q => q?.trang === tr && trongO(x, y, q.o));
+    return !!o && l.be >= dt(o.o) / 2;
+  }
+  function bamVat(w, t, x, y, tr, p) {
+    if (t.startsWith('ct:')) return chonCt(t.slice(3));
+    const i = cuaCua(S.x, tr) === 'mb' ? choTai(S.x, t, tr, x, y) : -1, goc = S.chon.split('#')[0], [loai, id] = tach(t); if (!S.kq.trangThai.has(tach(goc)[1]) || goc.startsWith('mc:') || t === goc) return chon(t, undefined, undefined, i);
+    if (loai === 'mc' && lienQuan(S.x, goc).mc.includes(id)) {       // hình hay ký hiệu của mặt cắt mà chính đối tượng này dùng: như bấm nút của mặt cắt đó ở thanh trên ô Cắt
+      const ct = (S.x.mc.get(id).chi_tiet || []).findIndex(q => q.trang === tr && trongO(x, y, q.o)), loc = 'mc:' + id + (ct >= 0 ? '|' + ct : ''), nhieu = lienQuan(S.x, goc).mc.flatMap(m => [m, ...(S.x.mc.get(m).chi_tiet || [])]).length > 1; return chon(goc, S.muc, '', !nhieu ? S.cho : S.cho === loc ? -1 : loc, mb.trang);
+    }
+    hienMo(w, t, i, p);
+  }
+  // Mở trang đích ở đúng ô của trang đó (tệp không có kho, hay trang không thuộc ô nào, thì mở ngay tại ô vừa bấm). Lựa chọn trong Danh mục giữ nguyên.
+  // Trang đích là bản kết quả của đối tượng khác: đang xem một đối tượng thì chỉ hiện nút "Mở tấm này", chưa chọn gì thì chọn luôn. Trả về true khi đã mở trang.
+  const vang = w => w === 'sh' ? null : $('vang-' + w);       // dòng báo đỏ của ô; ô Shosai không có
+  const lk = {};       // ô nào đang xem trang do link mở: { trang, dich, truoc: những chỗ đã xem trước đó }
+  const quaLink = w => lk[w]?.trang === cua[w].toi ? lk[w] : null;
+  const cuaTrang_ = (x, so) => { const goc = S.chon.split('#')[0], ds = [...(x.k.ket_qua || []), ...(x.k.chi_tieu || [])].filter(q => q.trang === so && x.dt.has(q.doi_tuong)).map(q => `${x.dt.get(q.doi_tuong).loai}:${q.doi_tuong}`); return ds.includes(goc) ? goc : ds[0] || ''; };
+  async function moLink(w, l, p) {
+    const x = S.x, so = l.trang, d = x && cuaCua(x, so) || w, k = cua[d], c = d === 'kq' && x ? cuaTrang_(x, so) : '', goc = S.chon.split('#')[0];
+    if (c && c !== goc) { if (S.kq.trangThai.has(tach(goc)[1]) && !goc.startsWith('mc:')) hienMo(w, c, -1, p, so); else await chon(c, undefined, undefined, -1, 0, so); return false; }
+    const cu = quaLink(d), yen = k.toi === so && d !== w; lk[d] = { trang: so, dich: l.dich, truoc: [...(cu?.truoc || []), { trang: k.toi, v: { ...k.v }, dich: cu?.dich, link: !!cu, vang: vang(d)?.hidden }] };
+    if (S.lon && S.lon !== d && !(ngoai && d === 'kq')) { S.lon = ''; veCo(); } if (vang(d)) vang(d).hidden = true; if (yen) k.vlai(); else await k.den(so); if (k.toi === so) { theTrang(); if (x) veVi(); } return true;
+  }
+  async function veLink(w) {
+    const q = quaLink(w), t = q?.truoc.at(-1); if (!t) return; if (t.link) lk[w] = { trang: t.trang, dich: t.dich, truoc: q.truoc.slice(0, -1) }; else delete lk[w];
+    const k = cua[w]; if (vang(w)) vang(w).hidden = t.vang; if (!t.trang) { k.toi = k.trang = 0; k.n = k.dich = null; k.vlai(); return theTrang(); } if (t.trang !== k.toi) await k.den(t.trang, undefined, false); if (k.toi !== t.trang) return; k.nhip = null; k.v = { ...t.v }; k.vlai(); theTrang(); if (S.x) veVi();
+  }
+  // Trang do link mở mà không thuộc đối tượng đang chọn, hay link chỉ đúng một vùng: hiện như lúc chưa chọn gì, để không bị phủ trắng. Còn lại vẫn đánh dấu đối tượng đang chọn.
+  const chonVe = w => { const q = cua[w].trang === cua[w].toi && quaLink(w); return q && S.chon && (q.dich || !(trangLienQuan(S.x, S.chon, S.cho, w) || []).includes(q.trang)) ? ['', -1] : [S.chon, S.cho]; };
+  const veDich = (w, c, T) => { const q = quaLink(w); if (q?.dich && cua[w].trang === q.trang) veDichLink(c, T, q.dich); };
   // Nút "Mở tấm này": dùng data-chon như mọi nút chọn đối tượng, data-cho là chỗ vừa bấm
-  const anMo = () => { for (const w of ['mb', 'mc', 'sh']) $('mo-' + w).hidden = true; };
-  function hienMo(w, t, i, p) {
-    const [loai, id] = tach(t), n = $('mo-' + w), k = cua[w]; if (!n) return; n.dataset.chon = t; n.dataset.cho = i; n.textContent = (loai === 'tam' ? L('Mở tấm này: ', 'Open this panel: ') : loai === 'shitaji' ? L('Mở shitaji này: ', 'Open this shitaji: ') : loai === 'mc' ? L('Xem mặt cắt này: ', 'View this section: ') : L('Mở câu hỏi này: ', 'Open this question: ')) + id; n.hidden = false; datCanh(n, k, p);
+  const anMo = () => { for (const w of ['kq', 'mb', 'mc', 'sh']) $('mo-' + w).hidden = $('lk-' + w).hidden = true; };
+  const hienLink = (w, l, p = [0, 0]) => { const n = $('lk-' + w); n.dataset.link = l.trang; n.dataset.tu = w; n.dataset.dich = l.dich ? l.dich.join() : ''; n.textContent = L('Mở trang ', 'Open page ') + l.trang; n.hidden = false; datCanh(n, cua[w], $('mo-' + w).hidden ? p : [p[0], p[1] + 38]); };
+  function hienMo(w, t, i, p, trkq) {       // trkq: mở đúng trang này của bản kết quả
+    const [loai, id] = tach(t), n = $('mo-' + w); n.dataset.chon = t; n.dataset.cho = i; if (trkq) n.dataset.trkq = trkq; else delete n.dataset.trkq; n.textContent = (loai === 'tam' ? L('Mở tấm này: ', 'Open this panel: ') : loai === 'shitaji' ? L('Mở shitaji này: ', 'Open this shitaji: ') : loai === 'mc' ? L('Xem mặt cắt này: ', 'View this section: ') : L('Mở câu hỏi này: ', 'Open this question: ')) + id; n.hidden = false; datCanh(n, cua[w], p);
   }
   // đặt một mảnh nhỏ cạnh điểm p trong ô, không để tràn ra ngoài
   const datCanh = (n, k, p) => { const r = n.offsetWidth || 0, c = n.offsetHeight || 0, x = p ? p[0] : 0, y = p ? p[1] : 0; n.style.left = Math.max(4, Math.min(k.w - r - 4, x + 14)) + 'px'; n.style.top = Math.max(4, y + 16 + c > k.h ? y - c - 10 : y + 16) + 'px'; };
@@ -651,23 +706,26 @@ export async function khoiDong(cauHinh = {}) {
     const n = $('ghi-' + w), k = cua[w]; if (!p || !k.n || !k.trang) { n.hidden = true; return; } const [x, y] = k.N(...p); let h = '';
     if (S.x && w === 'kq') { const t = trung(S.x, S.kq, k.trang, x, y), q = t.startsWith('ct:') && S.x.k.chi_tieu.find(q => q.id === t.slice(3)); if (q) { const tt = trangThaiSo(S.x, S.kq, q), gc = ghiChuSo(q); h += `<b>${e(S.x.D(q.ten))}: ${e(S.x.D(q.gia_tri))}</b><span class="tag ${LOP_SO[tt.ma]}">${e(tt.ly)}</span>${gc ? `<p>${e(S.x.D(gc))}</p>` : ''}`; } }
     for (const g of k.n.cac) if (g.o.some(o => trongO(x, y, o, 2)) || (g.dau && x >= g.o[0][0] && x <= g.o[0][0] + 16 / k.v.k && y <= g.o[0][3] && y >= g.o[0][3] - 16 / k.v.k)) h += g.cau.map((c, i) => `<p${i ? ' class="tra"' : ''}>${c.ai ? `<b>${e(c.ai)}:</b> ` : ''}${e(c.chu)}</p>`).join('');
+    const l = linkTai(k.n, x, y); if (l) h += `<p>${L('Link tới trang', 'Link to page')} ${l.trang}${S.x?.trang.get(l.trang)?.ten ? ': ' + e(S.x.D(S.x.trang.get(l.trang).ten)) : ''}</p>`;
     n.hidden = !h; if (h) { n.innerHTML = h; datCanh(n, k, p); } return !!h;
   };
-  const mb = new Khung($('cv-mb'), (c, T, g, t) => S.x && veMatBang(c, T, g, S.x, S.kq, S.chon, t, false, S.cho), bamKhung('mb'));
-  const mc = new Khung($('cv-mc'), (c, T, g, t) => S.x && veTrangKhac(c, T, g, S.x, S.kq, S.chon, t, S.cho), bamKhung('mc'));
-  const kq_ = new Khung($('cv-kq'), (c, T, g, t) => S.x && veKetQua(c, T, g, S.x, S.kq, S.chon, t, S.cho), bamKhung('kq'));
-  const sh = new Khung($('cv-sh'), (c, T, g, t) => S.x && veTrangKhac(c, T, g, S.x, S.kq, S.chon, t, S.cho), bamKhung('sh'));
-  const cacKhung = [mb, mc, sh, kq_], cua = { kq: kq_, mb, mc, sh }; for (const [w, k] of Object.entries(cua)) { k.re = reKhung(w); k.roi = () => { $('ghi-' + w).hidden = true; if (w !== 'kq') $('mo-' + w).hidden = true; }; }
+  const mb = new Khung($('cv-mb'), (c, T, g, t) => { veDich('mb', c, T); if (!S.x) return; const [h, i] = chonVe('mb'); veMatBang(c, T, g, S.x, S.kq, h, t, false, i); }, bamKhung('mb'));
+  const mc = new Khung($('cv-mc'), (c, T, g, t) => { veDich('mc', c, T); if (!S.x) return; const [h, i] = chonVe('mc'); veTrangKhac(c, T, g, S.x, S.kq, h, t, i); }, bamKhung('mc'));
+  const kq_ = new Khung($('cv-kq'), (c, T, g, t) => { veDich('kq', c, T); if (S.x) veKetQua(c, T, g, S.x, S.kq, S.chon, t, S.cho); }, bamKhung('kq'));
+  const sh = new Khung($('cv-sh'), (c, T, g, t) => { veDich('sh', c, T); if (!S.x) return; const [h, i] = chonVe('sh'); veTrangKhac(c, T, g, S.x, S.kq, h, t, i); }, bamKhung('sh'));
+  const cacKhung = [mb, mc, sh, kq_], cua = { kq: kq_, mb, mc, sh }; for (const [w, k] of Object.entries(cua)) { k.re = reKhung(w); k.roi = () => { $('ghi-' + w).hidden = $('mo-' + w).hidden = $('lk-' + w).hidden = true; }; }
   const trangCua = w => [...Array(S.doc?.numPages || 0)].map((_, i) => i + 1).filter(i => !S.x || cuaCua(S.x, i) === w);
   // Lật trang trong một ô: đang chọn gì thì chỉ đi trong các trang của nó, chưa chọn gì thì đi mọi trang. Riêng ô Kết quả lật hết các trang của mình rồi sang đối tượng kế, các ô dẫn chứng đổi theo.
   const trangLat = w => { const ds = w !== 'kq' && S.x && S.chon ? trangLienQuan(S.x, S.chon, S.cho, w) : null; return !ds ? trangCua(w) : ds.length ? ds : [cua[w].toi]; };
+  // Đang ở một trang do link mở, ngoài các trang của đối tượng: lăn hay lật thì về lại các trang của nó.
+  const trangKe = (w, h) => { const ds = trangLat(w), i = ds.indexOf(cua[w].toi); return i < 0 ? ds[h > 0 ? 0 : ds.length - 1] : ds[i + h]; };
   async function lat(w, h, thu) {
-    const ds = trangLat(w), i = ds.indexOf(cua[w].toi), so = ds[i + h]; if (thu || !so) return !!so; const { x, kq } = S, goc = S.chon.split('#')[0];
+    const so = trangKe(w, h); if (thu || !so) return !!so; delete lk[w]; const { x, kq } = S, goc = S.chon.split('#')[0];
     if (w === 'kq') { const q = x?.k.ket_qua?.find(q => q.trang === so), c = q && `${x.dt.get(q.doi_tuong).loai}:${q.doi_tuong}`; if (c && c !== goc) { kq_.toi = so; return chon(c, undefined, undefined, -1, 0, so); } }
     let o; if (x && goc) { if (w === 'mb') { const d = dichDen(x, kq, goc, -1, so).mb; if (d.trang === so && x.cho(...tach(goc)).length) o = d.o; } else { const ms = lienQuan(x, goc).mc.map(m => x.mc.get(m)).flatMap(m => [m, ...(m.chi_tiet || [])]).filter(m => m.trang === so); if (w === 'mc' && ms.length) o = hopChung(ms.map(m => m.o)); } if (w === 'mb' || w === 'mc') $('vang-' + w).hidden = true; }
     await cua[w].den(so, o); theTrang(); if (x) veVi();
   }
-  for (const [w, k] of Object.entries(cua)) k.lat = (h, thu) => { if (!thu) { lat(w, h); return true; } const ds = trangLat(w); return !!ds[ds.indexOf(k.toi) + h]; };
+  for (const [w, k] of Object.entries(cua)) k.lat = (h, thu) => { if (!thu) { lat(w, h); return true; } return !!trangKe(w, h); };
   // Bình thường các ô chia đều. Nút Phóng to, hay bấm vào chỗ trống của ô: ô đó chiếm trọn cửa sổ của nó, bấm lần nữa thì thu về.
   // Cửa sổ rời của Kết quả có trạng thái riêng.
   const dangLon = w => ngoai && w === 'kq' ? S.lonRoi : S.lon === w;
@@ -675,10 +733,10 @@ export async function khoiDong(cauHinh = {}) {
   function veCo() {
     for (const v of ['kq', 'mb', 'mc', 'sh']) { const n = $('lon-' + v), o = $('w-' + v).classList, l = dangLon(v); o.toggle('day', l); n.textContent = l ? L('Thu nhỏ', 'Shrink') : L('Phóng to', 'Enlarge'); n.setAttribute('aria-pressed', l); }
   }
-  const tenO = () => { const x = S.x; for (const w of Object.keys(cua)) $('tieu-' + w).textContent = x ? x.D(x.boCuc.cua_so.find(c => O[c.vai] === w)?.ten) || '' : L('Cửa sổ ', 'Window ') + (w === 'mb' ? 1 : 2); };
+  const tenCua = () => { const x = S.x; for (const w of Object.keys(cua)) $('tieu-' + w).textContent = x ? x.D(x.boCuc.cua_so.find(c => O[c.vai] === w)?.ten) || '' : L('Cửa sổ ', 'Window ') + (w === 'mb' ? 1 : 2); };
   function hienBoCuc() {       // hiện đúng các ô mà tệp có
     const x = S.x, co = w => x ? x.boCuc.cua_so.some(c => O[c.vai] === w) : w === 'mc' || w === 'mb';
-    for (const w of Object.keys(cua)) { $('w-' + w).hidden = !co(w); $('ten-' + w).textContent = ''; } tenO();
+    for (const w of Object.keys(cua)) { $('w-' + w).hidden = !co(w); $('ten-' + w).textContent = ''; } tenCua();
     $('nhom-xem').dataset.so = ['mb', 'mc', 'sh'].filter(co).length; S.lon = ''; S.lonRoi = false; veCo();
   }
   const cacCho = () => { const [l, id] = tach(S.chon); return S.x ? S.x.cho(l, id) : []; }, soCho = i => { const ds = cacCho(); return ds.length > 1 ? ds.filter(p => p.trang === i).length : 0; };
@@ -700,26 +758,29 @@ export async function khoiDong(cauHinh = {}) {
     n.innerHTML = `<b>${co ? e(id) : L('Cả tệp', 'Whole file')}</b>` + [['dung', L('Chắc', 'Certain')], ['lech', L('Lệch, chưa chắc', 'Mismatch, uncertain')], ['chua', L('Chưa kiểm', 'Not checked')]].map(([m, t]) => `<span class="tag ${LOP_SO[m]}">${t}: ${d[m]}</span>`).join('');
   }
   function theTrang() {       // hộp chọn trang trên tiêu đề cửa sổ
-    veDemSo();
-    for (const [w, k] of Object.entries(cua)) { const ds = trangCua(w); $('trang-' + w).innerHTML = ds.map(i => `<option value="${i}"${i === k.trang ? ' selected' : ''}>${L('Trang', 'Page')} ${i}${S.x ? ': ' + e(S.x.D(S.x.trang.get(i)?.ten) || '') : ''}${w === 'mb' && soCho(i) ? ` (${L(soCho(i) + ' chỗ', soIt(soCho(i), 'place'))})` : ''}</option>`).join(''); $('trang-' + w).hidden = ds.length < 2 || !!(S.x && S.chon);
-      const cua_ = S.x && S.chon ? (w === 'kq' ? trangLienQuan(S.x, S.chon, S.cho, w) : trangLat(w)) : [], d = $('dem-' + w), i = cua_.indexOf(k.toi); d.hidden = !cua_.length || i < 0; if (d.hidden) continue;
+    veDemSo(); tenPhu();
+    for (const [w, k] of Object.entries(cua)) { const tu = quaLink(w), nutVe = tu ? `<button type="button" data-ve="${w}">${L('Quay lại', 'Back')}</button>` : ''; $('w-' + w).classList.toggle('tu-link', !!tu); const ds = trangCua(w); $('trang-' + w).innerHTML = ds.map(i => `<option value="${i}"${i === k.trang ? ' selected' : ''}>${L('Trang', 'Page')} ${i}${S.x ? ': ' + e(S.x.D(S.x.trang.get(i)?.ten) || '') : ''}${w === 'mb' && soCho(i) ? ` (${L(soCho(i) + ' chỗ', soIt(soCho(i), 'place'))})` : ''}</option>`).join(''); $('trang-' + w).hidden = ds.length < 2 || !!(S.x && S.chon);
+      const cua_ = S.x && S.chon ? (w === 'kq' ? trangLienQuan(S.x, S.chon, S.cho, w) : trangLat(w)) : [], d = $('dem-' + w), i = cua_.indexOf(k.toi); d.hidden = !tu && (!cua_.length || i < 0); if (d.hidden) continue; if (!cua_.length || i < 0) { d.innerHTML = ($('trang-' + w).hidden ? `<b>${L('Trang', 'Page')} ${k.toi}</b>` : '') + nutVe; continue; }
       let chu = `${L('Trang', 'Page')} ${i + 1}/${cua_.length}`, lui = i > 0, toi = i < cua_.length - 1;
       if (w === 'kq') { const dt = [...new Set([...S.x.k.ket_qua].sort((a, b) => a.trang - b.trang).map(q => q.doi_tuong))]; chu = `${dt.indexOf(tach(S.chon)[1]) + 1}/${dt.length}${cua_.length > 1 ? L(', trang ', ', page ') + (i + 1) + '/' + cua_.length : ''}`; lui = ds.indexOf(k.toi) > 0; toi = ds.indexOf(k.toi) < ds.length - 1; }       // ô Kết quả: kết luận thứ mấy trên tổng số
-      const t = w === 'kq' ? L('Kết luận', 'conclusion') : L('Trang', 'page'), truoc = L(t + ' trước', 'Previous ' + t), sau = L(t + ' sau', 'Next ' + t); d.innerHTML = lui || toi ? `<button type="button" data-lat="${w}:-1" aria-label="${truoc}"${lui ? '' : ' disabled'}>‹</button><b>${chu}</b><button type="button" data-lat="${w}:1" aria-label="${sau}"${toi ? '' : ' disabled'}>›</button>` : `<b>${chu}</b>`; }
+      const t = w === 'kq' ? L('Kết luận', 'conclusion') : L('Trang', 'page'), truoc = L(t + ' trước', 'Previous ' + t), sau = L(t + ' sau', 'Next ' + t); d.innerHTML = lui || toi ? `<button type="button" data-lat="${w}:-1" aria-label="${truoc}"${lui ? '' : ' disabled'}>‹</button><b>${chu}</b><button type="button" data-lat="${w}:1" aria-label="${sau}"${toi ? '' : ' disabled'}>›</button>` : `<b>${chu}</b>`; d.innerHTML += nutVe; }
   }
   // c: đối tượng; muc: mục dẫn chứng đang mở; dc: dẫn chứng đang chỉ trên bản vẽ. Không truyền muc thì tự mở chỗ yếu nhất.
   const veDanhMuc = () => { $('nd').innerHTML = !S.x ? (S.doc ? `<h2>${L('Không có kho', 'No store')}</h2><p>${L('Tệp này không có đối tượng hay dẫn chứng để hiện.', 'This file has no objects or evidence to show.')}</p>` : '') : danhMucHtml(S.x, S.kq, S.chon, S.muc, S.cho, S.thu); };
-  const tenPhu = d => { for (const w of ['mc', 'mb', 'sh']) $('ten-' + w).textContent = d.ten[w] === L('Vị trí', 'Position') ? '' : d.ten[w]; };
+  // Chữ cạnh tên ô. Ô đang xem trang do link mở thì ghi tên trang đó, vì chữ cũ nói về trang khác.
+  let phuCu = null; const tenPhu = (d = phuCu) => {
+    if (!S.x || !d) return; phuCu = d; for (const w of ['mc', 'mb', 'sh', 'kq']) { const q = quaLink(w), n = $('ten-' + w); n.textContent = q ? L('Từ link', 'From link') + (S.x.trang.get(q.trang)?.ten ? ': ' + S.x.D(S.x.trang.get(q.trang).ten) : '') : w === 'kq' ? (d.kq ? tach(S.chon)[1] : '') : d.ten[w] === L('Vị trí', 'Position') ? '' : d.ten[w]; if (w !== 'kq') n.classList.toggle('chu-do', !q && d.xau[w]); }
+  };
   async function chon(c, muc, dc, cho = -1, trangMb = 0, trangKq = 0) {
     if (cho >= 0) { muc ??= ''; dc ??= ''; }
     const { x, kq } = S; if (!x) return; const goc = c.split('#')[0], doi = goc !== S.chon.split('#')[0];
-    S.muc = String(muc ?? mucDau(x, kq, goc)); dc ??= muc ? dcDau(x, kq, goc, S.muc) : ''; S.chon = goc + (dc ? '#' + dc : ''); S.cho = cho; const c1 = S.chon, d = dichDen(x, kq, c1, cho, trangMb);
+    for (const w in lk) if (doi || w !== 'kq' || (trangKq && trangKq !== kq_.toi)) delete lk[w]; S.muc = String(muc ?? mucDau(x, kq, goc)); dc ??= muc ? dcDau(x, kq, goc, S.muc) : ''; S.chon = goc + (dc ? '#' + dc : ''); S.cho = cho; const c1 = S.chon, d = dichDen(x, kq, c1, cho, trangMb);
     if (doi) S.thu.gon = false; if (doi && goc) S.thu.nhom.delete(tach(goc)[0] === 'y' ? 'y-' + x.dt.get(tach(goc)[1]).nhom : tach(goc)[0]); veDanhMuc(); if (doi) $('nd').querySelector?.('.dt.chon')?.scrollIntoView({ block: 'nearest' });
-    tenPhu(d); for (const w of ['mc', 'mb', 'sh']) { $('ten-' + w).classList.toggle('chu-do', d.xau[w]); if (w !== 'sh') $('vang-' + w).hidden = d.vang !== w; }
+    tenPhu(d); for (const w of ['mc', 'mb']) $('vang-' + w).hidden = d.vang !== w;
     if (dc) { const co = lienQuan(x, c1).o.map(o => cuaCua(x, o.trang)).filter(w => w && w !== 'kq'); if (co.length && S.lon && !co.includes(S.lon)) { S.lon = ''; veCo(); } }       // chỗ vừa bấm đang nhỏ hay đang bị che thì cho hiện ra
     // Ô Kết quả chỉ đổi khi sang đối tượng khác, hoặc khi được bảo tới đúng một trang (trangKq). Còn lại đứng yên: giữ trang, chỗ đang xem và độ phóng to, chỉ vẽ lại dấu.
-    const yen = !!d.kq && !doi && trangLienQuan(x, c1, cho, 'kq').includes(kq_.toi) && (!trangKq || trangKq === kq_.toi); if (trangKq && d.kq) d.kq = { trang: trangKq };
-    $('vang-kq').hidden = !!d.kq; $('ten-kq').textContent = d.kq ? tach(goc)[1] : '';
+    const yen = !!d.kq && !doi && (!!quaLink('kq') || trangLienQuan(x, c1, cho, 'kq').includes(kq_.toi)) && (!trangKq || trangKq === kq_.toi); if (trangKq && d.kq) d.kq = { trang: trangKq };
+    $('vang-kq').hidden = !!d.kq || !!quaLink('kq');
     anMo(); if (yen) kq_.vlai(); await Promise.all([d.kq && !yen && kq_.den(d.kq.trang, d.kq.o), d.mb && mb.den(d.mb.trang, d.mb.o), x.cua('chi_tiet') && (d.sh ? sh.den(d.sh.trang, d.sh.o) : sh.den(x.cua('chi_tiet').trang[0])), d.mc ? mc.den(d.mc.trang, d.mc.o) : mc.den(x.k.mat_cat[0]?.trang || x.cua('mat_cat').trang[0])]);
     if (S.chon !== c1 || S.cho !== cho) return; theTrang(); veVi();
   }
@@ -732,7 +793,7 @@ export async function khoiDong(cauHinh = {}) {
     if (luot !== luotMo) return;
     bao(`Đang mở ${ten}…`, `Opening ${ten}…`); let doc; try { doc = await moTep(bytes); } catch (l) { if (luot !== luotMo) return; nutMau(S.mau); return bao(`Không mở được ${ten}. Tệp có thể hỏng hoặc có mật khẩu.`, `Could not open ${ten}. The file may be damaged or password-protected.`, 'xau'); }
     let kho = null, loiKho = null; try { kho = await docKho(doc); if (luot !== luotMo) return doc.loadingTask.destroy?.(); if (kho) { const x = lapChiMuc(kho); S.x = x; S.kq = kiemKho(x); danhMucHtml(x, S.kq, '', ''); } } catch (l) { kho = null; loiKho = l; }
-    if (luot !== luotMo) return doc.loadingTask.destroy?.(); if (!kho) { S.x = null; S.kq = null; } S.doc?.loadingTask.destroy?.(); S.doc = doc; S.ten = ten; S.chon = ''; S.muc = ''; S.cho = -1; $('vi-mb').hidden = $('vi-mc').hidden = $('vi-sh').hidden = true; cacKhung.forEach(k => k.datTep(doc)); S.mau = mau; nutMau(mau); if (ngoai) chuTen(ngoai.cs.document); $('ten-tep').textContent = ten; document.body.classList.toggle('khong-kho', !kho); hienBoCuc(); theTrang();
+    if (luot !== luotMo) return doc.loadingTask.destroy?.(); if (!kho) { S.x = null; S.kq = null; } S.doc?.loadingTask.destroy?.(); S.doc = doc; S.ten = ten; S.chon = ''; S.muc = ''; S.cho = -1; phuCu = null; for (const w in lk) delete lk[w]; $('vi-mb').hidden = $('vi-mc').hidden = $('vi-sh').hidden = true; cacKhung.forEach(k => k.datTep(doc)); S.mau = mau; nutMau(mau); if (ngoai) chuTen(ngoai.cs.document); $('ten-tep').textContent = ten; document.body.classList.toggle('khong-kho', !kho); hienBoCuc(); theTrang();
     $('sach').hidden = !kho; $('khop').hidden = true; $('nguon-ct').hidden = !kho; $('nguon-ct').textContent = kho ? chuNguon(kho) : ''; $('nguon-ct').classList.toggle('chu-do', !!kho && !coNguon(kho)); S.khop = null;
     if (!kho) { bao(() => loiKho ? L(`Kho trong tệp này không đọc được (${chuL(loiKho)}). Đang xem như PDF thường.`, `The store in this file could not be read (${chuL(loiKho)}). Showing it as a plain PDF.`) : L('Tệp này không có kho, nên đang xem như PDF thường.', 'This file has no store, so it is shown as a plain PDF.'), '', 'vang'); $('vang-mb').hidden = $('vang-mc').hidden = true; veDanhMuc(); await Promise.all([mb.den(1), mc.den(Math.min(2, doc.numPages))]); theTrang(); return; }
     bao(''); await chon('');
@@ -753,11 +814,13 @@ export async function khoiDong(cauHinh = {}) {
     catch (l) { bao(() => /declin|cancel|denied/i.test(l.code + ' ' + l.message) ? L('Bạn chưa lưu bản sạch.', 'The clean copy was not saved.') : L('Chưa tạo được bản sạch: ', 'Could not make the clean copy: ') + chuL(l), '', 'xau'); }
   }
   for (const w of ['mc', 'sh', 'mb']) $('vi-' + w).addEventListener('wheel', q => { const h = $('vi-' + w); if (h.scrollWidth > h.clientWidth && Math.abs(q.deltaY) > Math.abs(q.deltaX)) { q.preventDefault(); h.scrollLeft += q.deltaMode ? q.deltaY * 30 : q.deltaY; } }, { passive: false });
-  for (const [w, k] of Object.entries(cua)) $('trang-' + w).addEventListener('change', async q => { if (w === 'kq' && S.x) { const g = S.x.k.ket_qua?.find(g => g.trang === +q.target.value); if (g) return chon(`${S.x.dt.get(g.doi_tuong).loai}:${g.doi_tuong}`); } k.den(+q.target.value).then(() => S.x && veVi()); if (w !== 'sh') $('vang-' + w).hidden = true; });
+  for (const [w, k] of Object.entries(cua)) $('trang-' + w).addEventListener('change', async q => { delete lk[w]; if (w === 'kq' && S.x) { const g = S.x.k.ket_qua?.find(g => g.trang === +q.target.value); if (g) return chon(`${S.x.dt.get(g.doi_tuong).loai}:${g.doi_tuong}`); } k.den(+q.target.value).then(() => { theTrang(); if (S.x) veVi(); }); if (w !== 'sh') $('vang-' + w).hidden = true; });
   $('tep').addEventListener('change', q => { moFile(q.target.files[0]); q.target.value = ''; });
   const khiBam = q => {
     const n = q.target.closest?.('button'); if (!n) return; const d = n.dataset, goc = S.chon.split('#')[0];
-    if (d.chon !== undefined) { if (d.chon === goc && n.classList.contains('dt') && !goc.startsWith('mc:')) { S.thu.gon = !S.thu.gon; if (S.thu.gon) chon(goc, '', '', S.cho); else veDanhMuc(); } else chon(d.chon === goc && n.classList.contains('dt') ? '' : d.chon, undefined, undefined, d.cho === undefined ? -1 : +d.cho); }
+    if (d.chon !== undefined) { if (d.chon === goc && n.classList.contains('dt') && !goc.startsWith('mc:')) { S.thu.gon = !S.thu.gon; if (S.thu.gon) chon(goc, '', '', S.cho); else veDanhMuc(); } else chon(d.chon === goc && n.classList.contains('dt') ? '' : d.chon, undefined, undefined, d.cho === undefined ? -1 : +d.cho, 0, +d.trkq || 0); }
+    else if (d.link) { anMo(); moLink(d.tu, { trang: +d.link, dich: d.dich ? d.dich.split(',').map(Number) : null }); }
+    else if (d.ve) veLink(d.ve);
     else if (d.nhom) { const g = S.thu.nhom; g.has(d.nhom) ? g.delete(d.nhom) : g.add(d.nhom); veDanhMuc(); }
     else if (n.id === 'thu') { const v = $('nhom-kq').dataset, dong = v.thu !== '1'; v.thu = dong ? '1' : '0'; chuThu(); n.setAttribute('aria-expanded', !dong); }
     else if (d.nn) doiNgonNgu(d.nn);
@@ -813,8 +876,8 @@ export async function khoiDong(cauHinh = {}) {
   }
   // Đổi ngôn ngữ ngay tại chỗ: giữ nguyên tệp, lựa chọn, trang và độ phóng to đang xem.
   function doiNgonNgu(n) {
-    if (n === NN || !NGON_NGU.includes(n)) return; datNgonNgu(n); luu.ghi(n); chuTinh(document); if (ngoai) chuTinh(ngoai.cs.document); $('bao').textContent = loiNhan(); chuTach(); chuThu(); chuWeb(); veCo(); tenO(); chuKhop();
-    const { x } = S; if (x) { S.kq = kiemKho(x); $('nguon-ct').textContent = chuNguon(x.k); } if (S.doc) veDanhMuc(); if (x) { tenPhu(dichDen(x, S.kq, S.chon, S.cho)); veVi(); } theTrang(); cacKhung.forEach(k => { k.roi(); k.vlai(); });
+    if (n === NN || !NGON_NGU.includes(n)) return; datNgonNgu(n); luu.ghi(n); chuTinh(document); if (ngoai) chuTinh(ngoai.cs.document); $('bao').textContent = loiNhan(); chuTach(); chuThu(); chuWeb(); veCo(); tenCua(); chuKhop();
+    const { x } = S; if (x) { S.kq = kiemKho(x); $('nguon-ct').textContent = chuNguon(x.k); } if (S.doc) veDanhMuc(); if (x) { phuCu = dichDen(x, S.kq, S.chon, S.cho); veVi(); } theTrang(); cacKhung.forEach(k => { k.roi(); k.vlai(); });
   }
   function hienTach() { chuTach(); $('thu-het').hidden = $('goi').hidden = !ngoai; $('chinh').dataset.tach = ngoai ? '1' : '0'; S.lon = ''; S.lonRoi = false; veCo(); }
   function duaVe() {
